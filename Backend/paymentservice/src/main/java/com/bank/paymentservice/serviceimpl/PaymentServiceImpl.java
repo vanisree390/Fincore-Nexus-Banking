@@ -5,9 +5,13 @@ import com.bank.paymentservice.dto.PaymentResponse;
 import com.bank.paymentservice.entity.Payment;
 import com.bank.paymentservice.repository.PaymentRepository;
 import com.bank.paymentservice.service.PaymentService;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,17 +19,44 @@ import java.util.UUID;
 public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository paymentRepository;
+    private final RestTemplate restTemplate;
+
+    @Value("${account.service.url:http://localhost:8082}")
+    private String accountServiceUrl;
 
     public PaymentServiceImpl(
-            PaymentRepository paymentRepository) {
+            PaymentRepository paymentRepository,
+            RestTemplate restTemplate) {
 
         this.paymentRepository = paymentRepository;
+        this.restTemplate = restTemplate;
     }
+
+    // =====================================================
+    // CREATE PAYMENT
+    // =====================================================
 
     @Override
     @Transactional
     public PaymentResponse createPayment(
             PaymentRequest request) {
+
+        if (request.getAccountId() == null) {
+            throw new RuntimeException(
+                    "Account ID is required");
+        }
+
+        if (request.getAmount() == null ||
+                request.getAmount()
+                        .compareTo(BigDecimal.ZERO) <= 0) {
+
+            throw new RuntimeException(
+                    "Payment amount must be greater than zero");
+        }
+
+        // -------------------------------------------------
+        // CREATE PAYMENT
+        // -------------------------------------------------
 
         Payment payment = new Payment();
 
@@ -55,17 +86,36 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setDescription(
                 request.getDescription());
 
+        // -------------------------------------------------
+        // IMPORTANT:
+        // PAYMENT STARTS AS PENDING
+        //
+        // DO NOT DEDUCT MONEY HERE.
+        // Money will be deducted only inside
+        // processPayment().
+        // -------------------------------------------------
+
         payment.setStatus("PENDING");
 
-        return mapToResponse(
-                paymentRepository.save(payment));
+        payment = paymentRepository.save(payment);
+
+        return mapToResponse(payment);
     }
+
+    // =====================================================
+    // GET PAYMENT
+    // =====================================================
 
     @Override
     public PaymentResponse getPayment(Long id) {
 
-        return mapToResponse(findPayment(id));
+        return mapToResponse(
+                findPayment(id));
     }
+
+    // =====================================================
+    // GET BY REFERENCE
+    // =====================================================
 
     @Override
     public PaymentResponse getByReference(
@@ -82,14 +132,23 @@ public class PaymentServiceImpl implements PaymentService {
         return mapToResponse(payment);
     }
 
+    // =====================================================
+    // GET ALL
+    // =====================================================
+
     @Override
     public List<PaymentResponse> getAllPayments() {
 
-        return paymentRepository.findAll()
+        return paymentRepository
+                .findAll()
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
+
+    // =====================================================
+    // CUSTOMER PAYMENTS
+    // =====================================================
 
     @Override
     public List<PaymentResponse> getCustomerPayments(
@@ -102,6 +161,10 @@ public class PaymentServiceImpl implements PaymentService {
                 .toList();
     }
 
+    // =====================================================
+    // ACCOUNT PAYMENTS
+    // =====================================================
+
     @Override
     public List<PaymentResponse> getAccountPayments(
             Long accountId) {
@@ -112,6 +175,10 @@ public class PaymentServiceImpl implements PaymentService {
                 .map(this::mapToResponse)
                 .toList();
     }
+
+    // =====================================================
+    // LOAN PAYMENTS
+    // =====================================================
 
     @Override
     public List<PaymentResponse> getLoanPayments(
@@ -124,6 +191,10 @@ public class PaymentServiceImpl implements PaymentService {
                 .toList();
     }
 
+    // =====================================================
+    // STATUS
+    // =====================================================
+
     @Override
     public List<PaymentResponse> getPaymentsByStatus(
             String status) {
@@ -135,16 +206,80 @@ public class PaymentServiceImpl implements PaymentService {
                 .toList();
     }
 
+    // =====================================================
+    // PROCESS PAYMENT
+    // =====================================================
+
     @Override
     @Transactional
     public PaymentResponse processPayment(Long id) {
 
         Payment payment = findPayment(id);
 
-        if (!payment.getStatus().equals("PENDING")) {
+        // -------------------------------------------------
+        // PAYMENT MUST BE PENDING
+        // -------------------------------------------------
+
+        if (!"PENDING".equalsIgnoreCase(
+                payment.getStatus())) {
+
             throw new RuntimeException(
                     "Only pending payments can be processed");
         }
+
+        if (payment.getAccountId() == null) {
+
+            payment.setStatus("FAILED");
+            paymentRepository.save(payment);
+
+            throw new RuntimeException(
+                    "Payment does not have an account ID");
+        }
+
+        // -------------------------------------------------
+        // DEDUCT MONEY FROM ACCOUNT
+        // -------------------------------------------------
+
+        try {
+
+            String withdrawUrl =
+                    accountServiceUrl
+                            + "/api/accounts/"
+                            + payment.getAccountId()
+                            + "/withdraw?amount="
+                            + payment.getAmount();
+
+            restTemplate.put(
+                    withdrawUrl,
+                    null);
+
+        } catch (Exception e) {
+
+            // -------------------------------------------------
+            // WITHDRAW FAILED
+            // -------------------------------------------------
+
+            payment.setStatus("FAILED");
+
+            paymentRepository.save(payment);
+
+            String message = e.getMessage();
+
+            if (message == null ||
+                    message.trim().isEmpty()) {
+
+                message =
+                        "Insufficient balance or unable to withdraw amount.";
+            }
+
+            throw new RuntimeException(
+                    "Payment failed: "
+                            + message);
+        }
+
+        // -------------------------------------------------
+        // WITHDRAW SUCCESSFUL
+        // -------------------------------------------------
 
         payment.setStatus("SUCCESS");
 
@@ -152,13 +287,19 @@ public class PaymentServiceImpl implements PaymentService {
                 paymentRepository.save(payment));
     }
 
+    // =====================================================
+    // FAIL PAYMENT
+    // =====================================================
+
     @Override
     @Transactional
     public PaymentResponse failPayment(Long id) {
 
         Payment payment = findPayment(id);
 
-        if (!payment.getStatus().equals("PENDING")) {
+        if (!"PENDING".equalsIgnoreCase(
+                payment.getStatus())) {
+
             throw new RuntimeException(
                     "Only pending payments can fail");
         }
@@ -169,13 +310,19 @@ public class PaymentServiceImpl implements PaymentService {
                 paymentRepository.save(payment));
     }
 
+    // =====================================================
+    // CANCEL PAYMENT
+    // =====================================================
+
     @Override
     @Transactional
     public PaymentResponse cancelPayment(Long id) {
 
         Payment payment = findPayment(id);
 
-        if (!payment.getStatus().equals("PENDING")) {
+        if (!"PENDING".equalsIgnoreCase(
+                payment.getStatus())) {
+
             throw new RuntimeException(
                     "Only pending payments can be cancelled");
         }
@@ -186,6 +333,10 @@ public class PaymentServiceImpl implements PaymentService {
                 paymentRepository.save(payment));
     }
 
+    // =====================================================
+    // DELETE
+    // =====================================================
+
     @Override
     public void deletePayment(Long id) {
 
@@ -194,14 +345,23 @@ public class PaymentServiceImpl implements PaymentService {
         paymentRepository.delete(payment);
     }
 
+    // =====================================================
+    // FIND PAYMENT
+    // =====================================================
+
     private Payment findPayment(Long id) {
 
-        return paymentRepository.findById(id)
+        return paymentRepository
+                .findById(id)
                 .orElseThrow(() ->
                         new RuntimeException(
                                 "Payment not found with id: "
                                         + id));
     }
+
+    // =====================================================
+    // GENERATE REFERENCE
+    // =====================================================
 
     private String generatePaymentReference() {
 
@@ -213,33 +373,49 @@ public class PaymentServiceImpl implements PaymentService {
                         .toUpperCase();
     }
 
+    // =====================================================
+    // MAP RESPONSE
+    // =====================================================
+
     private PaymentResponse mapToResponse(
             Payment payment) {
 
         PaymentResponse response =
                 new PaymentResponse();
 
-        response.setId(payment.getId());
+        response.setId(
+                payment.getId());
+
         response.setPaymentReference(
                 payment.getPaymentReference());
+
         response.setCustomerId(
                 payment.getCustomerId());
+
         response.setAccountId(
                 payment.getAccountId());
+
         response.setLoanId(
                 payment.getLoanId());
+
         response.setAmount(
                 payment.getAmount());
+
         response.setPaymentType(
                 payment.getPaymentType());
+
         response.setPaymentMethod(
                 payment.getPaymentMethod());
+
         response.setStatus(
                 payment.getStatus());
+
         response.setDescription(
                 payment.getDescription());
+
         response.setCreatedAt(
                 payment.getCreatedAt());
+
         response.setUpdatedAt(
                 payment.getUpdatedAt());
 

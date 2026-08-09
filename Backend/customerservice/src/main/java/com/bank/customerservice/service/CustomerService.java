@@ -15,7 +15,10 @@ public interface CustomerService {
 
     List<CustomerResponse> getAllCustomers();
 
-    CustomerResponse updateCustomer(Long id, CustomerRequest request);
+    CustomerResponse updateCustomer(
+            Long id,
+            CustomerRequest request
+    );
 
     void deleteCustomer(Long id);
 

@@ -10,6 +10,12 @@ public interface AccountService {
 
     AccountResponse createAccount(AccountRequest request);
 
+    AccountResponse requestAccount(AccountRequest request);
+
+    AccountResponse approveAccount(Long id);
+
+    AccountResponse rejectAccount(Long id);
+
     AccountResponse getAccount(Long id);
 
     AccountResponse getByAccountNumber(String accountNumber);
@@ -21,6 +27,8 @@ public interface AccountService {
     AccountResponse deposit(Long id, BigDecimal amount);
 
     AccountResponse withdraw(Long id, BigDecimal amount);
+
+    AccountResponse creditLoan(Long id, BigDecimal amount);
 
     AccountResponse activate(Long id);
 

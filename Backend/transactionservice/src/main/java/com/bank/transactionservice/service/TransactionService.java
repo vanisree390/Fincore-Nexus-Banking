@@ -8,22 +8,22 @@ import java.util.List;
 public interface TransactionService {
 
     TransactionResponse createTransaction(
-            TransactionRequest request
-    );
+            TransactionRequest request);
 
-    TransactionResponse getTransaction(Long id);
+    TransactionResponse getTransaction(
+            Long id);
 
-    TransactionResponse getByReference(String reference);
+    TransactionResponse getByReference(
+            String reference);
 
     List<TransactionResponse> getAllTransactions();
 
-    List<TransactionResponse> getAccountTransactions(
-            Long accountId
-    );
-
     List<TransactionResponse> getCustomerTransactions(
-            Long customerId
-    );
+            Long customerId);
 
-    void deleteTransaction(Long id);
+    List<TransactionResponse> getAccountTransactions(
+            Long accountId);
+
+    List<TransactionResponse> getTransactionsByStatus(
+            String status);
 }

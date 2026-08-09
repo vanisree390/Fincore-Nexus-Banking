@@ -44,11 +44,11 @@ public class Account {
             balance = BigDecimal.ZERO;
         }
 
-        if (currency == null) {
+        if (currency == null || currency.isBlank()) {
             currency = "INR";
         }
 
-        if (status == null) {
+        if (status == null || status.isBlank()) {
             status = "ACTIVE";
         }
     }
@@ -123,5 +123,13 @@ public class Account {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

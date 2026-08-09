@@ -9,12 +9,13 @@ import java.math.BigDecimal;
 public class TransactionRequest {
 
     @NotNull
-    private Long accountId;
-
     private Long customerId;
 
     @NotNull
-    @DecimalMin(value = "0.01")
+    private Long accountId;
+
+    @NotNull
+    @DecimalMin("0.01")
     private BigDecimal amount;
 
     @NotBlank
@@ -25,12 +26,12 @@ public class TransactionRequest {
     public TransactionRequest() {
     }
 
-    public Long getAccountId() {
-        return accountId;
-    }
-
     public Long getCustomerId() {
         return customerId;
+    }
+
+    public Long getAccountId() {
+        return accountId;
     }
 
     public BigDecimal getAmount() {
@@ -45,12 +46,12 @@ public class TransactionRequest {
         return description;
     }
 
-    public void setAccountId(Long accountId) {
-        this.accountId = accountId;
-    }
-
     public void setCustomerId(Long customerId) {
         this.customerId = customerId;
+    }
+
+    public void setAccountId(Long accountId) {
+        this.accountId = accountId;
     }
 
     public void setAmount(BigDecimal amount) {

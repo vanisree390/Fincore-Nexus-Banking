@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -18,7 +17,6 @@ import "./Auth.css";
 const CUSTOMER_API = "http://localhost:8080/api/customers";
 
 function Register() {
-
     const navigate = useNavigate();
 
     const [role, setRole] = useState("CUSTOMER");
@@ -41,13 +39,11 @@ function Register() {
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
 
-
     // =====================================================
     // HANDLE INPUT
     // =====================================================
 
     const handleChange = (e) => {
-
         const { name, value } = e.target;
 
         setForm((previous) => ({
@@ -56,43 +52,119 @@ function Register() {
         }));
     };
 
+    // =====================================================
+    // GET LOCAL USERS
+    // =====================================================
+
+    const getLocalUsers = () => {
+        try {
+            const users = JSON.parse(
+                localStorage.getItem("fincore_users") || "[]"
+            );
+
+            return Array.isArray(users) ? users : [];
+        } catch (error) {
+            console.error(
+                "Unable to read fincore_users:",
+                error
+            );
+
+            return [];
+        }
+    };
+
+    // =====================================================
+    // SAVE LOCAL USERS
+    // =====================================================
+
+    const saveLocalUsers = (users) => {
+        localStorage.setItem(
+            "fincore_users",
+            JSON.stringify(users)
+        );
+    };
 
     // =====================================================
     // REGISTER
     // =====================================================
 
     const handleSubmit = async (e) => {
-
         e.preventDefault();
 
         setError("");
         setSuccess("");
 
+        // =================================================
+        // NORMALIZED VALUES
+        // =================================================
+
+        const firstName =
+            form.firstName.trim();
+
+        const lastName =
+            form.lastName.trim();
+
+        const email =
+            form.email.trim().toLowerCase();
+
+        const phone =
+            form.phone.trim();
+
+        const address =
+            form.address.trim();
+
+        const city =
+            form.city.trim();
+
+        const state =
+            form.state.trim();
+
+        const postalCode =
+            form.postalCode.trim();
 
         // =================================================
         // VALIDATION
         // =================================================
 
         if (
-            !form.firstName.trim() ||
-            !form.lastName.trim() ||
-            !form.email.trim() ||
-            !form.phone.trim() ||
-            !form.address.trim() ||
-            !form.city.trim() ||
-            !form.state.trim() ||
-            !form.postalCode.trim() ||
+            !firstName ||
+            !lastName ||
+            !email ||
+            !phone ||
+            !address ||
+            !city ||
+            !state ||
+            !postalCode ||
             !form.password ||
             !form.confirmPassword
         ) {
+            setError(
+                "Please fill all required fields."
+            );
 
-            setError("Please fill all required fields.");
             return;
         }
 
+        // =================================================
+        // EMAIL VALIDATION
+        // =================================================
+
+        const emailRegex =
+            /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(email)) {
+            setError(
+                "Please enter a valid email address."
+            );
+
+            return;
+        }
+
+        // =================================================
+        // PASSWORD VALIDATION
+        // =================================================
 
         if (form.password.length < 6) {
-
             setError(
                 "Password must contain at least 6 characters."
             );
@@ -100,16 +172,22 @@ function Register() {
             return;
         }
 
+        if (
+            form.password !==
+            form.confirmPassword
+        ) {
+            setError(
+                "Passwords do not match."
+            );
 
-        if (form.password !== form.confirmPassword) {
-
-            setError("Passwords do not match.");
             return;
         }
 
+        // =================================================
+        // PHONE VALIDATION
+        // =================================================
 
-        if (!/^[0-9]{10,15}$/.test(form.phone.trim())) {
-
+        if (!/^[0-9]{10,15}$/.test(phone)) {
             setError(
                 "Phone number must contain 10 to 15 digits."
             );
@@ -117,283 +195,268 @@ function Register() {
             return;
         }
 
+        // =================================================
+        // GET EXISTING LOCAL USERS
+        // =================================================
+
+        const users = getLocalUsers();
+
+        // =================================================
+        // CHECK DUPLICATE EMAIL LOCALLY
+        // =================================================
+
+        const emailExists = users.some(
+            (user) =>
+                String(user?.email || "")
+                    .trim()
+                    .toLowerCase() === email
+        );
+
+        if (emailExists) {
+            setError(
+                "An account with this email already exists. Please login instead."
+            );
+
+            return;
+        }
 
         setLoading(true);
 
-
         try {
-
             // =================================================
             // ADMIN REGISTRATION
             // =================================================
 
             if (role === "ADMIN") {
-
-                const users = JSON.parse(
-                    localStorage.getItem("fincore_users") || "[]"
-                );
-
-
-                const emailExists = users.some(
-                    (user) =>
-                        String(user.email).toLowerCase() ===
-                        form.email.trim().toLowerCase()
-                );
-
-
-                if (emailExists) {
-
-                    setError(
-                        "An account with this email already exists."
-                    );
-
-                    setLoading(false);
-
-                    return;
-                }
-
-
                 const adminUser = {
-
-                    id: Date.now(),
+                    id: `ADMIN-${Date.now()}`,
 
                     name:
-                        `${form.firstName.trim()} ${form.lastName.trim()}`,
+                        `${firstName} ${lastName}`,
 
-                    firstName:
-                        form.firstName.trim(),
+                    firstName,
 
-                    lastName:
-                        form.lastName.trim(),
+                    lastName,
 
-                    email:
-                        form.email.trim(),
+                    email,
 
                     password:
-                        form.password,
+                    form.password,
 
-                    role:
-                        "ADMIN",
+                    role: "ADMIN",
+
+                    status: "ACTIVE",
+
+                    createdAt:
+                        new Date().toISOString(),
                 };
-
 
                 users.push(adminUser);
 
+                saveLocalUsers(users);
 
-                localStorage.setItem(
-                    "fincore_users",
-                    JSON.stringify(users)
-                );
-
-
-                // Also use the common auth storage
                 saveUser(adminUser);
-
 
                 setSuccess(
                     "Admin registration successful! Redirecting to login..."
                 );
 
-
                 setTimeout(() => {
-
                     navigate("/login");
-
                 }, 1500);
-
 
                 return;
             }
-
 
             // =================================================
             // CUSTOMER REGISTRATION
             // =================================================
 
             const customerRequest = {
+                firstName,
 
-                firstName:
-                    form.firstName.trim(),
+                lastName,
 
-                lastName:
-                    form.lastName.trim(),
+                email,
 
-                email:
-                    form.email.trim(),
+                phone,
 
-                phone:
-                    form.phone.trim(),
+                address,
 
-                address:
-                    form.address.trim(),
+                city,
 
-                city:
-                    form.city.trim(),
+                state,
 
-                state:
-                    form.state.trim(),
-
-                postalCode:
-                    form.postalCode.trim(),
+                postalCode,
             };
-
 
             console.log(
                 "Creating customer:",
                 customerRequest
             );
 
-
             // =================================================
-            // CREATE CUSTOMER IN CUSTOMER SERVICE
+            // CREATE CUSTOMER IN BACKEND
             // =================================================
 
-            const response = await axios.post(
-                CUSTOMER_API,
-                customerRequest,
-                {
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                }
-            );
+            const response =
+                await axios.post(
+                    CUSTOMER_API,
+                    customerRequest,
+                    {
+                        headers: {
+                            "Content-Type":
+                                "application/json",
+                        },
+                    }
+                );
 
-
-            const customer = response.data;
-
+            const customer =
+                response.data;
 
             console.log(
                 "Customer created:",
                 customer
             );
 
-
             // =================================================
-            // IMPORTANT
-            // CUSTOMER SERVICE CREATED THE CUSTOMER
+            // VERIFY BACKEND RESPONSE
             // =================================================
 
-            if (!customer || !customer.id) {
-
+            if (
+                !customer ||
+                !customer.id
+            ) {
                 throw new Error(
-                    "Customer Service did not return a customer ID."
+                    "Customer Service did not return a valid Customer ID."
                 );
             }
 
+            // =================================================
+            // MAKE SURE EMAIL IS NORMALIZED
+            // =================================================
+
+            const customerEmail =
+                String(
+                    customer.email ||
+                    email
+                )
+                    .trim()
+                    .toLowerCase();
 
             // =================================================
-            // CHECK EXISTING LOCAL USER
-            // =================================================
-
-            const users = JSON.parse(
-                localStorage.getItem("fincore_users") || "[]"
-            );
-
-
-            const alreadyExists = users.some(
-                (user) =>
-                    String(user.email).toLowerCase() ===
-                    form.email.trim().toLowerCase()
-            );
-
-
-            if (alreadyExists) {
-
-                setError(
-                    "An account with this email already exists."
-                );
-
-                setLoading(false);
-
-                return;
-            }
-
-
-            // =================================================
-            // CREATE FRONTEND LOGIN USER
+            // CREATE CUSTOMER LOGIN USER
             // =================================================
 
             const customerUser = {
+                // =============================================
+                // REAL BACKEND CUSTOMER ID
+                // =============================================
 
-                // Basic information
-                id:
-                    customer.id,
-
-                name:
-                    `${customer.firstName} ${customer.lastName}`,
-
-                firstName:
-                    customer.firstName,
-
-                lastName:
-                    customer.lastName,
-
-                email:
-                    customer.email,
-
-                phone:
-                    customer.phone,
-
-                address:
-                    customer.address,
-
-                city:
-                    customer.city,
-
-                state:
-                    customer.state,
-
-                postalCode:
-                    customer.postalCode,
-
-
-                // Login password
-                password:
-                    form.password,
-
-
-                // Role
-                role:
-                    "CUSTOMER",
-
-
-                // =================================================
-                // VERY IMPORTANT CUSTOMER SERVICE LINK
-                // =================================================
+                id: customer.id,
 
                 customerId:
-                    customer.id,
+                customer.id,
+
+                // =============================================
+                // CUSTOMER NUMBER
+                // =============================================
 
                 customerNumber:
-                    customer.customerNumber,
+                    customer.customerNumber ||
+                    "",
 
+                // =============================================
+                // PERSONAL INFORMATION
+                // =============================================
 
-                // Keep complete Customer Service object
+                name:
+                    `${customer.firstName || firstName} ${
+                        customer.lastName || lastName
+                    }`.trim(),
+
+                firstName:
+                    customer.firstName ||
+                    firstName,
+
+                lastName:
+                    customer.lastName ||
+                    lastName,
+
+                email:
+                customerEmail,
+
+                phone:
+                    customer.phone ||
+                    phone,
+
+                address:
+                    customer.address ||
+                    address,
+
+                city:
+                    customer.city ||
+                    city,
+
+                state:
+                    customer.state ||
+                    state,
+
+                postalCode:
+                    customer.postalCode ||
+                    postalCode,
+
+                // =============================================
+                // LOGIN CREDENTIAL
+                // =============================================
+
+                password:
+                form.password,
+
+                // =============================================
+                // ROLE
+                // =============================================
+
+                role: "CUSTOMER",
+
+                // =============================================
+                // STATUS
+                // =============================================
+
+                status:
+                    customer.status ||
+                    "ACTIVE",
+
+                // =============================================
+                // COMPLETE BACKEND PROFILE
+                // =============================================
+
                 customerProfile:
-                    customer,
+                customer,
+
+                // =============================================
+                // CREATED TIME
+                // =============================================
+
+                createdAt:
+                    new Date().toISOString(),
             };
 
-
             console.log(
-                "Saving login user:",
+                "Saving customer login user:",
                 customerUser
             );
 
-
             // =================================================
-            // SAVE TO fincore_users
+            // SAVE CUSTOMER TO fincore_users
             // =================================================
 
             users.push(customerUser);
 
-            localStorage.setItem(
-                "fincore_users",
-                JSON.stringify(users)
-            );
-
+            saveLocalUsers(users);
 
             // =================================================
-            // SAVE CURRENT CUSTOMER PROFILE
+            // SAVE CUSTOMER PROFILE
             // =================================================
 
             localStorage.setItem(
@@ -401,67 +464,72 @@ function Register() {
                 JSON.stringify(customer)
             );
 
-
             // =================================================
-            // SAVE USING auth.js
+            // DO NOT MAKE CUSTOMER AUTOMATICALLY LOGGED IN
             // =================================================
+            //
+            // Registration only creates the account.
+            // User must login using email/password.
+            //
 
-            saveUser(customerUser);
-
-
-            // =================================================
-            // VERIFY WHAT WAS SAVED
-            // =================================================
-
-            const savedUser =
-                JSON.parse(
-                    localStorage.getItem("user") || "null"
-                );
-
-
-            console.log(
-                "FINAL SAVED USER:",
-                savedUser
+            localStorage.removeItem(
+                "user"
             );
 
+            localStorage.removeItem(
+                "customer"
+            );
 
             // =================================================
-            // SUCCESS
+            // SUCCESS MESSAGE
             // =================================================
 
             setSuccess(
-                `Customer created successfully! Customer ID: ${customer.customerNumber}. Redirecting to login...`
+                `Customer created successfully! Customer ID: ${
+                    customer.customerNumber ||
+                    customer.id
+                }. Redirecting to login...`
             );
 
+            // =================================================
+            // REDIRECT TO LOGIN
+            // =================================================
 
             setTimeout(() => {
-
                 navigate("/login");
-
             }, 1800);
 
-
         } catch (err) {
-
             console.error(
                 "Customer registration error:",
                 err
             );
 
+            // =================================================
+            // BACKEND ERROR
+            // =================================================
 
             if (err.response) {
-
                 const backendData =
                     err.response.data;
 
+                console.error(
+                    "Backend registration error:",
+                    backendData
+                );
 
                 if (
-                    typeof backendData === "object" &&
+                    typeof backendData ===
+                    "object" &&
                     backendData !== null
                 ) {
+                    // =========================================
+                    // VALIDATION ERRORS
+                    // =========================================
 
-                    if (backendData.errors) {
-
+                    if (
+                        backendData.errors
+                    ) {
                         const validationErrors =
                             Object.entries(
                                 backendData.errors
@@ -472,54 +540,66 @@ function Register() {
                                 )
                                 .join(", ");
 
-
                         setError(
                             validationErrors ||
                             "Customer validation failed."
                         );
+                    }
 
-                    } else {
+                        // =========================================
+                        // NORMAL ERROR MESSAGE
+                    // =========================================
 
+                    else {
                         setError(
                             backendData.message ||
                             backendData.error ||
                             "Customer creation failed."
                         );
                     }
-
                 } else {
-
                     setError(
                         backendData ||
                         "Customer creation failed."
                     );
                 }
+            }
 
-            } else {
+                // =================================================
+                // NETWORK ERROR
+            // =================================================
 
+            else if (
+                err.request
+            ) {
                 setError(
-                    err.message ||
-                    "Customer Service could not be reached."
+                    "Customer Service could not be reached. Make sure API Gateway and Customer Service are running."
                 );
             }
 
-        } finally {
+                // =================================================
+                // OTHER ERROR
+            // =================================================
 
+            else {
+                setError(
+                    err.message ||
+                    "Customer registration failed."
+                );
+            }
+        } finally {
             setLoading(false);
         }
     };
-
 
     // =====================================================
     // UI
     // =====================================================
 
     return (
-
         <div className="auth-page">
 
             <div className="auth-container">
-
 
                 {/* =================================================
                     LEFT BRAND
@@ -540,13 +620,13 @@ function Register() {
                         Enterprise Digital Banking Platform
                     </p>
 
-
                     <div className="auth-feature">
 
-                        <ShieldCheck size={20} />
+                        <ShieldCheck
+                            size={20}
+                        />
 
                         <div>
-
                             <strong>
                                 Secure banking
                             </strong>
@@ -555,18 +635,17 @@ function Register() {
                                 Role-based access for
                                 customers and administrators.
                             </span>
-
                         </div>
 
                     </div>
 
-
                     <div className="auth-feature">
 
-                        <UserRound size={20} />
+                        <UserRound
+                            size={20}
+                        />
 
                         <div>
-
                             <strong>
                                 One platform
                             </strong>
@@ -575,13 +654,11 @@ function Register() {
                                 Accounts, transactions,
                                 loans and payments.
                             </span>
-
                         </div>
 
                     </div>
 
                 </div>
-
 
                 {/* =================================================
                     REGISTER CARD
@@ -605,15 +682,17 @@ function Register() {
 
                     </div>
 
-
-                    {/* ROLE */}
+                    {/* =================================================
+                        ACCOUNT TYPE
+                    ================================================= */}
 
                     <label>
                         Account Type
                     </label>
 
-
                     <div className="role-selection">
+
+                        {/* CUSTOMER */}
 
                         <button
                             type="button"
@@ -622,15 +701,21 @@ function Register() {
                                     ? "role-card selected"
                                     : "role-card"
                             }
-                            onClick={() =>
-                                setRole("CUSTOMER")
-                            }
+                            onClick={() => {
+                                setRole(
+                                    "CUSTOMER"
+                                );
+
+                                setError("");
+                                setSuccess("");
+                            }}
                         >
 
-                            <UserRound size={22} />
+                            <UserRound
+                                size={22}
+                            />
 
                             <div>
-
                                 <strong>
                                     Customer
                                 </strong>
@@ -638,11 +723,11 @@ function Register() {
                                 <span>
                                     Personal banking
                                 </span>
-
                             </div>
 
                         </button>
 
+                        {/* ADMIN */}
 
                         <button
                             type="button"
@@ -651,15 +736,21 @@ function Register() {
                                     ? "role-card selected"
                                     : "role-card"
                             }
-                            onClick={() =>
-                                setRole("ADMIN")
-                            }
+                            onClick={() => {
+                                setRole(
+                                    "ADMIN"
+                                );
+
+                                setError("");
+                                setSuccess("");
+                            }}
                         >
 
-                            <ShieldCheck size={22} />
+                            <ShieldCheck
+                                size={22}
+                            />
 
                             <div>
-
                                 <strong>
                                     Admin
                                 </strong>
@@ -667,25 +758,29 @@ function Register() {
                                 <span>
                                     Banking management
                                 </span>
-
                             </div>
 
                         </button>
 
                     </div>
 
+                    {/* =================================================
+                        FORM
+                    ================================================= */}
 
-                    {/* FORM */}
-
-                    <form onSubmit={handleSubmit}>
-
+                    <form
+                        onSubmit={
+                            handleSubmit
+                        }
+                    >
 
                         {/* FIRST / LAST NAME */}
 
                         <div
                             style={{
                                 display: "grid",
-                                gridTemplateColumns: "1fr 1fr",
+                                gridTemplateColumns:
+                                    "1fr 1fr",
                                 gap: "12px",
                             }}
                         >
@@ -700,13 +795,16 @@ function Register() {
                                     type="text"
                                     name="firstName"
                                     placeholder="First name"
-                                    value={form.firstName}
-                                    onChange={handleChange}
+                                    value={
+                                        form.firstName
+                                    }
+                                    onChange={
+                                        handleChange
+                                    }
                                     required
                                 />
 
                             </div>
-
 
                             <div>
 
@@ -718,15 +816,18 @@ function Register() {
                                     type="text"
                                     name="lastName"
                                     placeholder="Last name"
-                                    value={form.lastName}
-                                    onChange={handleChange}
+                                    value={
+                                        form.lastName
+                                    }
+                                    onChange={
+                                        handleChange
+                                    }
                                     required
                                 />
 
                             </div>
 
                         </div>
-
 
                         {/* EMAIL */}
 
@@ -738,11 +839,14 @@ function Register() {
                             type="email"
                             name="email"
                             placeholder="customer@example.com"
-                            value={form.email}
-                            onChange={handleChange}
+                            value={
+                                form.email
+                            }
+                            onChange={
+                                handleChange
+                            }
                             required
                         />
-
 
                         {/* PHONE */}
 
@@ -754,12 +858,15 @@ function Register() {
                             type="tel"
                             name="phone"
                             placeholder="9876543210"
-                            value={form.phone}
-                            onChange={handleChange}
+                            value={
+                                form.phone
+                            }
+                            onChange={
+                                handleChange
+                            }
                             maxLength={15}
                             required
                         />
-
 
                         {/* ADDRESS */}
 
@@ -770,29 +877,39 @@ function Register() {
                         <textarea
                             name="address"
                             placeholder="Enter your street address"
-                            value={form.address}
-                            onChange={handleChange}
+                            value={
+                                form.address
+                            }
+                            onChange={
+                                handleChange
+                            }
                             rows="3"
                             required
                             style={{
                                 width: "100%",
-                                boxSizing: "border-box",
+                                boxSizing:
+                                    "border-box",
                                 resize: "vertical",
-                                padding: "11px 12px",
-                                border: "1px solid #d0d5dd",
-                                borderRadius: "8px",
-                                fontFamily: "inherit",
-                                fontSize: "12px",
+                                padding:
+                                    "11px 12px",
+                                border:
+                                    "1px solid #d0d5dd",
+                                borderRadius:
+                                    "8px",
+                                fontFamily:
+                                    "inherit",
+                                fontSize:
+                                    "12px",
                             }}
                         />
-
 
                         {/* CITY / STATE */}
 
                         <div
                             style={{
                                 display: "grid",
-                                gridTemplateColumns: "1fr 1fr",
+                                gridTemplateColumns:
+                                    "1fr 1fr",
                                 gap: "12px",
                             }}
                         >
@@ -807,13 +924,16 @@ function Register() {
                                     type="text"
                                     name="city"
                                     placeholder="Hyderabad"
-                                    value={form.city}
-                                    onChange={handleChange}
+                                    value={
+                                        form.city
+                                    }
+                                    onChange={
+                                        handleChange
+                                    }
                                     required
                                 />
 
                             </div>
-
 
                             <div>
 
@@ -825,15 +945,18 @@ function Register() {
                                     type="text"
                                     name="state"
                                     placeholder="Andhra Pradesh"
-                                    value={form.state}
-                                    onChange={handleChange}
+                                    value={
+                                        form.state
+                                    }
+                                    onChange={
+                                        handleChange
+                                    }
                                     required
                                 />
 
                             </div>
 
                         </div>
-
 
                         {/* POSTAL CODE */}
 
@@ -845,11 +968,14 @@ function Register() {
                             type="text"
                             name="postalCode"
                             placeholder="515411"
-                            value={form.postalCode}
-                            onChange={handleChange}
+                            value={
+                                form.postalCode
+                            }
+                            onChange={
+                                handleChange
+                            }
                             required
                         />
-
 
                         {/* PASSWORD */}
 
@@ -867,8 +993,12 @@ function Register() {
                                 }
                                 name="password"
                                 placeholder="Create a password"
-                                value={form.password}
-                                onChange={handleChange}
+                                value={
+                                    form.password
+                                }
+                                onChange={
+                                    handleChange
+                                }
                                 required
                             />
 
@@ -880,17 +1010,18 @@ function Register() {
                                     )
                                 }
                             >
-
                                 {showPassword ? (
-                                    <EyeOff size={18} />
+                                    <EyeOff
+                                        size={18}
+                                    />
                                 ) : (
-                                    <Eye size={18} />
+                                    <Eye
+                                        size={18}
+                                    />
                                 )}
-
                             </button>
 
                         </div>
-
 
                         {/* CONFIRM PASSWORD */}
 
@@ -902,61 +1033,63 @@ function Register() {
                             type="password"
                             name="confirmPassword"
                             placeholder="Confirm your password"
-                            value={form.confirmPassword}
-                            onChange={handleChange}
+                            value={
+                                form.confirmPassword
+                            }
+                            onChange={
+                                handleChange
+                            }
                             required
                         />
-
 
                         {/* ERROR */}
 
                         {error && (
-
                             <div className="auth-error">
                                 {error}
                             </div>
-
                         )}
-
 
                         {/* SUCCESS */}
 
                         {success && (
-
                             <div className="auth-success">
                                 {success}
                             </div>
-
                         )}
-
 
                         {/* SUBMIT */}
 
                         <button
                             type="submit"
                             className="auth-submit"
-                            disabled={loading}
+                            disabled={
+                                loading
+                            }
                         >
 
                             {loading
                                 ? "Creating account..."
                                 : `Create ${
-    role === "ADMIN"
-        ? "Admin"
-        : "Customer"
-} Account`
-                            }
+                                    role ===
+                                    "ADMIN"
+                                        ? "Admin"
+                                        : "Customer"
+                                } Account`}
 
                             {!loading && (
-                                <ArrowRight size={18} />
+                                <ArrowRight
+                                    size={18}
+                                />
                             )}
 
                         </button>
 
                     </form>
 
-
-                    {/* LOGIN */}
+                    {/* =================================================
+                        LOGIN
+                    ================================================= */}
 
                     <p className="auth-switch">
 

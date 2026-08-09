@@ -1,6 +1,7 @@
 package com.bank.customerservice.entity;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -48,6 +49,7 @@ public class Customer {
 
     @PrePersist
     public void onCreate() {
+
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
 

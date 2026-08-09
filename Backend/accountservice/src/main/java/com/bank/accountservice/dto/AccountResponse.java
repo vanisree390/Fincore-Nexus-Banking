@@ -8,6 +8,7 @@ public class AccountResponse {
     private Long id;
     private String accountNumber;
     private Long customerId;
+    private String customerName;   // NEW
     private String accountType;
     private BigDecimal balance;
     private String currency;
@@ -28,6 +29,10 @@ public class AccountResponse {
 
     public Long getCustomerId() {
         return customerId;
+    }
+
+    public String getCustomerName() {
+        return customerName;
     }
 
     public String getAccountType() {
@@ -64,6 +69,11 @@ public class AccountResponse {
 
     public void setCustomerId(Long customerId) {
         this.customerId = customerId;
+    }
+
+    // NEW
+    public void setCustomerName(String customerName) {
+        this.customerName = customerName;
     }
 
     public void setAccountType(String accountType) {

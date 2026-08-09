@@ -28,6 +28,9 @@ function CustomerLoans() {
 
     const [selectedLoan, setSelectedLoan] = useState(null);
     const [showDetails, setShowDetails] = useState(false);
+    const [showNewLoan, setShowNewLoan] = useState(false);
+    const [loanForm, setLoanForm] = useState({ loanType: "PERSONAL", loanAmount: "", interestRate: "", tenureMonths: "" });
+    const [creatingLoan, setCreatingLoan] = useState(false);
 
 
     // =====================================================
@@ -113,51 +116,11 @@ function CustomerLoans() {
             }
 
 
-            // =================================================
-            // GET ALL LOANS
-            // =================================================
-
-            const response =
-                await axios.get(API_URL);
-
-
-            const data =
-                Array.isArray(response.data)
-                    ? response.data
-                    : response.data?.content ||
-                    response.data?.loans ||
-                    [];
-
-
-            console.log(
-                "All loans:",
-                data
-            );
-
-
-            // =================================================
-            // FILTER BY CUSTOMER ID
-            // =================================================
-
-            const customerLoans =
-                data.filter(
-                    (loan) =>
-                        String(
-                            loan.customerId
-                        ) ===
-                        String(customerId)
-                );
-
-
-            console.log(
-                "Customer loans:",
-                customerLoans
-            );
-
-
-            setLoans(
-                customerLoans
-            );
+            const response = await axios.get(`${API_URL}/customer/${customerId}`);
+            const data = Array.isArray(response.data)
+                ? response.data
+                : response.data?.content || response.data?.loans || [];
+            setLoans(data);
 
         } catch (err) {
 
@@ -323,11 +286,34 @@ function CustomerLoans() {
     // =====================================================
 
     const handleNewLoan = () => {
+        setLoanForm({ loanType: "PERSONAL", loanAmount: "", interestRate: "", tenureMonths: "" });
+        setShowNewLoan(true);
+    };
 
-        alert(
-            "New Loan application will be available soon."
-        );
-
+    const handleCreateLoan = async (e) => {
+        e.preventDefault();
+        const customerId = getCustomerId();
+        if (!customerId) return alert("Customer ID was not found. Please login again.");
+        if (!loanForm.loanAmount || !loanForm.interestRate || !loanForm.tenureMonths) {
+            return alert("Please fill all loan details.");
+        }
+        try {
+            setCreatingLoan(true);
+            await axios.post(API_URL, {
+                customerId: Number(customerId),
+                loanType: loanForm.loanType,
+                loanAmount: Number(loanForm.loanAmount),
+                interestRate: Number(loanForm.interestRate),
+                tenureMonths: Number(loanForm.tenureMonths)
+            });
+            setShowNewLoan(false);
+            alert("Loan request submitted. It is now PENDING admin approval.");
+            await loadLoans();
+        } catch (err) {
+            alert(err.response?.data?.message || "Unable to submit loan request.");
+        } finally {
+            setCreatingLoan(false);
+        }
     };
 
 
@@ -974,6 +960,29 @@ function CustomerLoans() {
 
                 </div>
 
+
+                {showNewLoan && (
+                    <div className="customer-loan-modal-overlay">
+                        <div className="customer-loan-modal">
+                            <div className="customer-loan-modal-header">
+                                <div><span>LOAN APPLICATION</span><h2>Apply for Loan</h2></div>
+                                <button type="button" onClick={() => setShowNewLoan(false)}><X size={20} /></button>
+                            </div>
+                            <form onSubmit={handleCreateLoan}>
+                                <div className="customer-loan-details">
+                                    <div><label>Loan Type</label><select value={loanForm.loanType} onChange={e => setLoanForm({...loanForm, loanType:e.target.value})}><option>PERSONAL</option><option>HOME</option><option>EDUCATION</option><option>AUTO</option></select></div>
+                                    <div><label>Loan Amount</label><input type="number" min="1" value={loanForm.loanAmount} onChange={e => setLoanForm({...loanForm, loanAmount:e.target.value})} /></div>
+                                    <div><label>Interest Rate (%)</label><input type="number" min="0" step="0.01" value={loanForm.interestRate} onChange={e => setLoanForm({...loanForm, interestRate:e.target.value})} /></div>
+                                    <div><label>Tenure (months)</label><input type="number" min="1" value={loanForm.tenureMonths} onChange={e => setLoanForm({...loanForm, tenureMonths:e.target.value})} /></div>
+                                </div>
+                                <div className="customer-loan-modal-footer">
+                                    <button type="button" onClick={() => setShowNewLoan(false)}>Cancel</button>
+                                    <button type="submit" disabled={creatingLoan}>{creatingLoan ? "Submitting..." : "Submit Application"}</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
 
                 {/* =================================================
                     DETAILS MODAL

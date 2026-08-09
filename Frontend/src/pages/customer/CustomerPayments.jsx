@@ -17,6 +17,10 @@ const API_URL = "http://localhost:8080/api/payments";
 
 function CustomerPayments() {
 
+    // =====================================================
+    // PAYMENTS
+    // =====================================================
+
     const [payments, setPayments] = useState([]);
     const [filteredPayments, setFilteredPayments] = useState([]);
 
@@ -28,33 +32,45 @@ function CustomerPayments() {
     const [selectedPayment, setSelectedPayment] = useState(null);
     const [showDetails, setShowDetails] = useState(false);
 
-    // NEW PAYMENT MODAL
+    // =====================================================
+    // NEW PAYMENT
+    // =====================================================
+
     const [showNewPayment, setShowNewPayment] = useState(false);
 
     const [paymentForm, setPaymentForm] = useState({
         accountId: "",
+        loanId: "",
         paymentType: "BANK_TRANSFER",
+        paymentMethod: "ONLINE",
         amount: "",
         description: "",
     });
 
     const [creatingPayment, setCreatingPayment] = useState(false);
-    const [paymentCreateError, setPaymentCreateError] = useState("");
+
+    const [paymentCreateError, setPaymentCreateError] =
+        useState("");
 
     // =====================================================
-    // GET LOGGED-IN CUSTOMER
+    // PAYMENT RESULT POPUPS
+    // =====================================================
+
+    const [paymentSuccess, setPaymentSuccess] = useState(null);
+
+    const [paymentWarning, setPaymentWarning] = useState(null);
+
+    // =====================================================
+    // GET LOGGED-IN USER
     // =====================================================
 
     const getLoggedInUser = () => {
 
         try {
 
-            const user =
-                JSON.parse(
-                    localStorage.getItem("user") || "{}"
-                );
-
-            return user;
+            return JSON.parse(
+                localStorage.getItem("user") || "{}"
+            );
 
         } catch (err) {
 
@@ -96,8 +112,7 @@ function CustomerPayments() {
             setLoading(true);
             setError("");
 
-            const customerId =
-                getCustomerId();
+            const customerId = getCustomerId();
 
             console.log(
                 "Customer Payments - Customer ID:",
@@ -110,13 +125,18 @@ function CustomerPayments() {
                     "Customer ID was not found. Please login again."
                 );
 
-                setLoading(false);
-
                 return;
+
             }
 
-            const response =
-                await axios.get(API_URL);
+            const response = await axios.get(
+                `${API_URL}/customer/${customerId}`
+            );
+
+            console.log(
+                "Payments response:",
+                response.data
+            );
 
             const data =
                 Array.isArray(response.data)
@@ -125,29 +145,7 @@ function CustomerPayments() {
                     response.data?.payments ||
                     [];
 
-            console.log(
-                "All payments:",
-                data
-            );
-
-            // ONLY CURRENT CUSTOMER PAYMENTS
-            const customerPayments =
-                data.filter(
-                    (payment) =>
-                        String(
-                            payment.customerId
-                        ) ===
-                        String(customerId)
-                );
-
-            console.log(
-                "Customer payments:",
-                customerPayments
-            );
-
-            setPayments(
-                customerPayments
-            );
+            setPayments(data);
 
         } catch (err) {
 
@@ -156,9 +154,15 @@ function CustomerPayments() {
                 err
             );
 
+            console.error(
+                "Backend response:",
+                err.response?.data
+            );
+
             setError(
                 err.response?.data?.message ||
-                "Unable to load your payments. Make sure Payment Service and API Gateway are running."
+                err.response?.data?.error ||
+                "Unable to load your payments."
             );
 
         } finally {
@@ -186,15 +190,11 @@ function CustomerPayments() {
     useEffect(() => {
 
         const keyword =
-            search
-                .toLowerCase()
-                .trim();
+            search.toLowerCase().trim();
 
         if (!keyword) {
 
-            setFilteredPayments(
-                payments
-            );
+            setFilteredPayments(payments);
 
             return;
 
@@ -202,14 +202,16 @@ function CustomerPayments() {
 
         const result =
             payments.filter(
-                (payment) =>
-                    [
+                (payment) => {
+
+                    return [
+                        payment.paymentReference,
                         payment.paymentId,
                         payment.paymentType,
-                        payment.type,
+                        payment.paymentMethod,
                         payment.status,
-                        payment.paymentStatus,
                         payment.accountId,
+                        payment.loanId,
                         payment.amount,
                     ]
                         .filter(
@@ -221,15 +223,13 @@ function CustomerPayments() {
                             (value) =>
                                 String(value)
                                     .toLowerCase()
-                                    .includes(
-                                        keyword
-                                    )
-                        )
+                                    .includes(keyword)
+                        );
+
+                }
             );
 
-        setFilteredPayments(
-            result
-        );
+        setFilteredPayments(result);
 
     }, [payments, search]);
 
@@ -262,14 +262,26 @@ function CustomerPayments() {
     };
 
     // =====================================================
+    // PAYMENT REFERENCE
+    // =====================================================
+
+    const getPaymentReference = (payment) => {
+
+        return (
+            payment.paymentReference ||
+            payment.paymentId ||
+            `PAY-${payment.id || ""}`
+        );
+
+    };
+
+    // =====================================================
     // VIEW PAYMENT
     // =====================================================
 
     const viewPayment = (payment) => {
 
-        setSelectedPayment(
-            payment
-        );
+        setSelectedPayment(payment);
 
         setShowDetails(true);
 
@@ -288,16 +300,22 @@ function CustomerPayments() {
     };
 
     // =====================================================
-    // NEW PAYMENT
+    // OPEN NEW PAYMENT
     // =====================================================
 
     const openNewPayment = () => {
 
         setPaymentCreateError("");
 
+        setPaymentWarning(null);
+
+        setPaymentSuccess(null);
+
         setPaymentForm({
             accountId: "",
+            loanId: "",
             paymentType: "BANK_TRANSFER",
+            paymentMethod: "ONLINE",
             amount: "",
             description: "",
         });
@@ -313,7 +331,9 @@ function CustomerPayments() {
     const closeNewPayment = () => {
 
         if (creatingPayment) {
+
             return;
+
         }
 
         setShowNewPayment(false);
@@ -350,15 +370,46 @@ function CustomerPayments() {
 
         e.preventDefault();
 
+        if (creatingPayment) {
+
+            return;
+
+        }
+
         setPaymentCreateError("");
 
-        const customerId =
-            getCustomerId();
+        setPaymentWarning(null);
+
+        const customerId = getCustomerId();
+
+        // -------------------------------------------------
+        // VALIDATION
+        // -------------------------------------------------
 
         if (!customerId) {
 
             setPaymentCreateError(
-                "Customer ID was not found."
+                "Customer ID was not found. Please login again."
+            );
+
+            return;
+
+        }
+
+        if (!paymentForm.accountId) {
+
+            setPaymentCreateError(
+                "Please enter Account ID."
+            );
+
+            return;
+
+        }
+
+        if (!paymentForm.amount) {
+
+            setPaymentCreateError(
+                "Please enter Amount."
             );
 
             return;
@@ -366,12 +417,31 @@ function CustomerPayments() {
         }
 
         if (
-            !paymentForm.accountId ||
-            !paymentForm.amount
+            Number(paymentForm.amount) <= 0
         ) {
 
             setPaymentCreateError(
-                "Please enter Account ID and Amount."
+                "Amount must be greater than zero."
+            );
+
+            return;
+
+        }
+
+        if (!paymentForm.paymentType) {
+
+            setPaymentCreateError(
+                "Please select Payment Type."
+            );
+
+            return;
+
+        }
+
+        if (!paymentForm.paymentMethod) {
+
+            setPaymentCreateError(
+                "Please select Payment Method."
             );
 
             return;
@@ -382,27 +452,51 @@ function CustomerPayments() {
 
             setCreatingPayment(true);
 
+            // =================================================
+            // CREATE PAYMENT
+            //
+            // IMPORTANT:
+            // Backend createPayment() already:
+            //
+            // 1. Creates payment
+            // 2. Sets PENDING
+            // 3. Withdraws money
+            // 4. Sets SUCCESS
+            //
+            // Therefore DO NOT call /process here.
+            // =================================================
+
             const payload = {
 
                 customerId:
-                customerId,
+                    Number(customerId),
 
                 accountId:
-                paymentForm.accountId,
+                    Number(
+                        paymentForm.accountId
+                    ),
 
-                paymentType:
-                paymentForm.paymentType,
+                loanId:
+                    paymentForm.loanId
+                        ? Number(
+                            paymentForm.loanId
+                        )
+                        : null,
 
                 amount:
                     Number(
                         paymentForm.amount
                     ),
 
-                description:
-                paymentForm.description,
+                paymentType:
+                paymentForm.paymentType,
 
-                status:
-                    "PENDING",
+                paymentMethod:
+                paymentForm.paymentMethod,
+
+                description:
+                    paymentForm.description ||
+                    null,
 
             };
 
@@ -411,27 +505,78 @@ function CustomerPayments() {
                 payload
             );
 
-            await axios.post(
-                API_URL,
-                payload
+            const createResponse =
+                await axios.post(
+                    API_URL,
+                    payload
+                );
+
+            const createdPayment =
+                createResponse.data;
+
+            console.log(
+                "Payment created successfully:",
+                createdPayment
             );
 
-            // CLOSE MODAL
-            setShowNewPayment(
-                false
-            );
+            // =================================================
+            // GET PAYMENT DETAILS
+            // =================================================
 
-            // RESET
+            const paymentId =
+                createdPayment?.id;
+
+            const paymentReference =
+                createdPayment?.paymentReference ||
+                `PAY-${paymentId}`;
+
+            const amount =
+                Number(
+                    createdPayment?.amount ||
+                    payload.amount
+                );
+
+            // =================================================
+            // CLOSE NEW PAYMENT MODAL
+            // =================================================
+
+            setShowNewPayment(false);
+
+            // =================================================
+            // RESET FORM
+            // =================================================
+
             setPaymentForm({
                 accountId: "",
-                paymentType:
-                    "BANK_TRANSFER",
+                loanId: "",
+                paymentType: "BANK_TRANSFER",
+                paymentMethod: "ONLINE",
                 amount: "",
                 description: "",
             });
 
+            // =================================================
             // REFRESH PAYMENTS
+            // =================================================
+
             await loadPayments();
+
+            // =================================================
+            // SHOW SUCCESS POPUP
+            // =================================================
+
+            setPaymentSuccess({
+
+                paymentId:
+                paymentReference,
+
+                accountId:
+                payload.accountId,
+
+                amount:
+                amount,
+
+            });
 
         } catch (err) {
 
@@ -440,11 +585,112 @@ function CustomerPayments() {
                 err
             );
 
-            setPaymentCreateError(
-                err.response?.data?.message ||
-                err.response?.data?.error ||
-                "Unable to create payment. Please check Payment Service."
+            console.error(
+                "HTTP status:",
+                err.response?.status
             );
+
+            console.error(
+                "Backend error:",
+                err.response?.data
+            );
+
+            // =================================================
+            // GET BACKEND MESSAGE
+            // =================================================
+
+            const backendError =
+                err.response?.data;
+
+            let backendMessage = "";
+
+            if (
+                typeof backendError ===
+                "string"
+            ) {
+
+                backendMessage =
+                    backendError;
+
+            } else if (
+                backendError?.message
+            ) {
+
+                backendMessage =
+                    backendError.message;
+
+            } else if (
+                backendError?.error
+            ) {
+
+                backendMessage =
+                    backendError.error;
+
+            } else {
+
+                backendMessage =
+                    err.message || "";
+
+            }
+
+            backendMessage =
+                String(
+                    backendMessage
+                );
+
+            console.log(
+                "Final backend message:",
+                backendMessage
+            );
+
+            // =================================================
+            // CLOSE PAYMENT FORM
+            // =================================================
+
+            setShowNewPayment(false);
+
+            // =================================================
+            // SHOW FRIENDLY WARNING
+            // =================================================
+
+            const lowerMessage =
+                backendMessage.toLowerCase();
+
+            if (
+                lowerMessage.includes(
+                    "insufficient"
+                ) ||
+                lowerMessage.includes(
+                    "balance"
+                ) ||
+                lowerMessage.includes(
+                    "unable to deduct"
+                ) ||
+                lowerMessage.includes(
+                    "unable to withdraw"
+                ) ||
+                lowerMessage.includes(
+                    "withdraw"
+                )
+            ) {
+
+                setPaymentWarning({
+
+                    message:
+                        "Insufficient balance. You do not have enough money in your account to complete this payment.",
+
+                });
+
+            } else {
+
+                setPaymentWarning({
+
+                    message:
+                        "Payment could not be completed. No money was deducted from your account.",
+
+                });
+
+            }
 
         } finally {
 
@@ -487,8 +733,7 @@ function CustomerPayments() {
     const totalVolume =
         payments.reduce(
             (sum, payment) =>
-                sum +
-                getAmount(payment),
+                sum + getAmount(payment),
             0
         );
 
@@ -533,38 +778,27 @@ function CustomerPayments() {
                         }}
                     >
 
-                        {/* NEW PAYMENT */}
-
                         <button
                             type="button"
                             className="customer-new-payment-button"
-                            onClick={
-                                openNewPayment
-                            }
+                            onClick={openNewPayment}
+                            disabled={creatingPayment}
                         >
 
-                            <Plus
-                                size={17}
-                            />
+                            <Plus size={17} />
 
                             New Payment
 
                         </button>
 
-
-                        {/* REFRESH */}
-
                         <button
                             type="button"
                             className="customer-payments-refresh"
-                            onClick={
-                                loadPayments
-                            }
+                            onClick={loadPayments}
+                            disabled={creatingPayment}
                         >
 
-                            <RefreshCw
-                                size={17}
-                            />
+                            <RefreshCw size={17} />
 
                             Refresh
 
@@ -573,7 +807,6 @@ function CustomerPayments() {
                     </div>
 
                 </div>
-
 
                 {/* =================================================
                     SERVICE
@@ -605,7 +838,6 @@ function CustomerPayments() {
 
                 </div>
 
-
                 {/* =================================================
                     SUMMARY
                 ================================================= */}
@@ -616,9 +848,7 @@ function CustomerPayments() {
 
                         <div className="customer-payment-stat-icon purple">
 
-                            <CreditCard
-                                size={22}
-                            />
+                            <CreditCard size={22} />
 
                         </div>
 
@@ -636,7 +866,6 @@ function CustomerPayments() {
 
                     </div>
 
-
                     <div className="customer-payment-stat-card">
 
                         <div className="customer-payment-stat-icon blue">
@@ -650,18 +879,15 @@ function CustomerPayments() {
                             </span>
 
                             <strong>
-
                                 ₹
                                 {totalVolume.toLocaleString(
                                     "en-IN"
                                 )}
-
                             </strong>
 
                         </div>
 
                     </div>
-
 
                     <div className="customer-payment-stat-card">
 
@@ -682,7 +908,6 @@ function CustomerPayments() {
                         </div>
 
                     </div>
-
 
                     <div className="customer-payment-stat-card">
 
@@ -706,7 +931,6 @@ function CustomerPayments() {
 
                 </div>
 
-
                 {/* =================================================
                     DIRECTORY
                 ================================================= */}
@@ -728,13 +952,10 @@ function CustomerPayments() {
                         </div>
 
                         <strong>
-                            {
-                                filteredPayments.length
-                            } payments
+                            {filteredPayments.length} payments
                         </strong>
 
                     </div>
-
 
                     {/* SEARCH */}
 
@@ -742,9 +963,7 @@ function CustomerPayments() {
 
                         <div className="customer-payment-search">
 
-                            <Search
-                                size={18}
-                            />
+                            <Search size={18} />
 
                             <input
                                 type="text"
@@ -761,7 +980,6 @@ function CustomerPayments() {
 
                     </div>
 
-
                     {/* ERROR */}
 
                     {error && (
@@ -777,9 +995,7 @@ function CustomerPayments() {
                             </span>
 
                             <button
-                                onClick={
-                                    loadPayments
-                                }
+                                onClick={loadPayments}
                             >
                                 Retry
                             </button>
@@ -787,7 +1003,6 @@ function CustomerPayments() {
                         </div>
 
                     )}
-
 
                     {/* LOADING */}
 
@@ -826,6 +1041,10 @@ function CustomerPayments() {
                                     </th>
 
                                     <th>
+                                        METHOD
+                                    </th>
+
+                                    <th>
                                         AMOUNT
                                     </th>
 
@@ -841,7 +1060,6 @@ function CustomerPayments() {
 
                                 </thead>
 
-
                                 <tbody>
 
                                 {filteredPayments.length === 0 ? (
@@ -849,7 +1067,7 @@ function CustomerPayments() {
                                     <tr>
 
                                         <td
-                                            colSpan="6"
+                                            colSpan="7"
                                             className="customer-empty-payments"
                                         >
 
@@ -862,9 +1080,9 @@ function CustomerPayments() {
                                             </strong>
 
                                             <span>
-                                                    Your payment transactions
-                                                    will appear here.
-                                                </span>
+                                                Your payment transactions
+                                                will appear here.
+                                            </span>
 
                                         </td>
 
@@ -902,16 +1120,14 @@ function CustomerPayments() {
                                                     <td>
 
                                                         <strong>
-
                                                             {
-                                                                payment.paymentId ||
-                                                                `PAY-${payment.id || index + 1}`
+                                                                getPaymentReference(
+                                                                    payment
+                                                                )
                                                             }
-
                                                         </strong>
 
                                                     </td>
-
 
                                                     <td>
 
@@ -922,21 +1138,32 @@ function CustomerPayments() {
 
                                                     </td>
 
-
                                                     <td>
 
-                                                            <span className="customer-payment-type">
+                                                        <span className="customer-payment-type">
 
-                                                                {
-                                                                    payment.paymentType ||
-                                                                    payment.type ||
-                                                                    "Bank Transfer"
-                                                                }
+                                                            {
+                                                                payment.paymentType ||
+                                                                payment.type ||
+                                                                "-"
+                                                            }
 
-                                                            </span>
+                                                        </span>
 
                                                     </td>
 
+                                                    <td>
+
+                                                        <span className="customer-payment-type">
+
+                                                            {
+                                                                payment.paymentMethod ||
+                                                                "-"
+                                                            }
+
+                                                        </span>
+
+                                                    </td>
 
                                                     <td>
 
@@ -951,19 +1178,15 @@ function CustomerPayments() {
 
                                                     </td>
 
-
                                                     <td>
 
-                                                            <span
-                                                                className={`customer-payment-status ${status.toLowerCase()}`}
-                                                            >
-
-                                                                {status}
-
-                                                            </span>
+                                                        <span
+                                                            className={`customer-payment-status ${status.toLowerCase()}`}
+                                                        >
+                                                            {status}
+                                                        </span>
 
                                                     </td>
-
 
                                                     <td>
 
@@ -1006,7 +1229,6 @@ function CustomerPayments() {
 
                 </div>
 
-
                 {/* =================================================
                     PAYMENT DETAILS MODAL
                 ================================================= */}
@@ -1028,8 +1250,9 @@ function CustomerPayments() {
 
                                         <h2>
                                             {
-                                                selectedPayment.paymentId ||
-                                                "Payment"
+                                                getPaymentReference(
+                                                    selectedPayment
+                                                )
                                             }
                                         </h2>
 
@@ -1037,19 +1260,14 @@ function CustomerPayments() {
 
                                     <button
                                         type="button"
-                                        onClick={
-                                            closeDetails
-                                        }
+                                        onClick={closeDetails}
                                     >
 
-                                        <X
-                                            size={20}
-                                        />
+                                        <X size={20} />
 
                                     </button>
 
                                 </div>
-
 
                                 <div className="customer-payment-details">
 
@@ -1061,14 +1279,13 @@ function CustomerPayments() {
 
                                         <strong>
                                             {
-                                                selectedPayment.paymentId ||
-                                                selectedPayment.id ||
-                                                "-"
+                                                getPaymentReference(
+                                                    selectedPayment
+                                                )
                                             }
                                         </strong>
 
                                     </div>
-
 
                                     <div>
 
@@ -1085,7 +1302,6 @@ function CustomerPayments() {
 
                                     </div>
 
-
                                     <div>
 
                                         <span>
@@ -1101,6 +1317,20 @@ function CustomerPayments() {
 
                                     </div>
 
+                                    <div>
+
+                                        <span>
+                                            Loan ID
+                                        </span>
+
+                                        <strong>
+                                            {
+                                                selectedPayment.loanId ||
+                                                "-"
+                                            }
+                                        </strong>
+
+                                    </div>
 
                                     <div>
 
@@ -1111,13 +1341,26 @@ function CustomerPayments() {
                                         <strong>
                                             {
                                                 selectedPayment.paymentType ||
-                                                selectedPayment.type ||
                                                 "-"
                                             }
                                         </strong>
 
                                     </div>
 
+                                    <div>
+
+                                        <span>
+                                            Payment Method
+                                        </span>
+
+                                        <strong>
+                                            {
+                                                selectedPayment.paymentMethod ||
+                                                "-"
+                                            }
+                                        </strong>
+
+                                    </div>
 
                                     <div>
 
@@ -1138,7 +1381,6 @@ function CustomerPayments() {
 
                                     </div>
 
-
                                     <div>
 
                                         <span>
@@ -1146,23 +1388,37 @@ function CustomerPayments() {
                                         </span>
 
                                         <strong>
-                                            {getStatus(
-                                                selectedPayment
-                                            )}
+                                            {
+                                                getStatus(
+                                                    selectedPayment
+                                                )
+                                            }
+                                        </strong>
+
+                                    </div>
+
+                                    <div>
+
+                                        <span>
+                                            Description
+                                        </span>
+
+                                        <strong>
+                                            {
+                                                selectedPayment.description ||
+                                                "-"
+                                            }
                                         </strong>
 
                                     </div>
 
                                 </div>
 
-
                                 <div className="customer-payment-modal-footer">
 
                                     <button
                                         type="button"
-                                        onClick={
-                                            closeDetails
-                                        }
+                                        onClick={closeDetails}
                                     >
                                         Close
                                     </button>
@@ -1174,7 +1430,6 @@ function CustomerPayments() {
                         </div>
 
                     )}
-
 
                 {/* =================================================
                     NEW PAYMENT MODAL
@@ -1202,19 +1457,15 @@ function CustomerPayments() {
 
                                 <button
                                     type="button"
-                                    onClick={
-                                        closeNewPayment
-                                    }
+                                    onClick={closeNewPayment}
+                                    disabled={creatingPayment}
                                 >
 
-                                    <X
-                                        size={20}
-                                    />
+                                    <X size={20} />
 
                                 </button>
 
                             </div>
-
 
                             <form
                                 onSubmit={
@@ -1222,11 +1473,9 @@ function CustomerPayments() {
                                 }
                             >
 
-                                <div
-                                    className="customer-payment-details"
-                                >
+                                <div className="customer-payment-details">
 
-                                    {/* ACCOUNT ID */}
+                                    {/* ACCOUNT */}
 
                                     <div>
 
@@ -1235,7 +1484,7 @@ function CustomerPayments() {
                                         </label>
 
                                         <input
-                                            type="text"
+                                            type="number"
                                             name="accountId"
                                             value={
                                                 paymentForm.accountId
@@ -1244,11 +1493,40 @@ function CustomerPayments() {
                                                 handlePaymentChange
                                             }
                                             placeholder="Enter account ID"
+                                            min="1"
                                             required
+                                            disabled={
+                                                creatingPayment
+                                            }
                                         />
 
                                     </div>
 
+                                    {/* LOAN */}
+
+                                    <div>
+
+                                        <label>
+                                            Loan ID
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            name="loanId"
+                                            value={
+                                                paymentForm.loanId
+                                            }
+                                            onChange={
+                                                handlePaymentChange
+                                            }
+                                            placeholder="Optional - enter loan ID"
+                                            min="1"
+                                            disabled={
+                                                creatingPayment
+                                            }
+                                        />
+
+                                    </div>
 
                                     {/* PAYMENT TYPE */}
 
@@ -1265,6 +1543,10 @@ function CustomerPayments() {
                                             }
                                             onChange={
                                                 handlePaymentChange
+                                            }
+                                            required
+                                            disabled={
+                                                creatingPayment
                                             }
                                         >
 
@@ -1288,6 +1570,55 @@ function CustomerPayments() {
 
                                     </div>
 
+                                    {/* METHOD */}
+
+                                    <div>
+
+                                        <label>
+                                            Payment Method
+                                        </label>
+
+                                        <select
+                                            name="paymentMethod"
+                                            value={
+                                                paymentForm.paymentMethod
+                                            }
+                                            onChange={
+                                                handlePaymentChange
+                                            }
+                                            required
+                                            disabled={
+                                                creatingPayment
+                                            }
+                                        >
+
+                                            <option value="ONLINE">
+                                                Online
+                                            </option>
+
+                                            <option value="UPI">
+                                                UPI
+                                            </option>
+
+                                            <option value="BANK_TRANSFER">
+                                                Bank Transfer
+                                            </option>
+
+                                            <option value="DEBIT_CARD">
+                                                Debit Card
+                                            </option>
+
+                                            <option value="CREDIT_CARD">
+                                                Credit Card
+                                            </option>
+
+                                            <option value="CASH">
+                                                Cash
+                                            </option>
+
+                                        </select>
+
+                                    </div>
 
                                     {/* AMOUNT */}
 
@@ -1307,13 +1638,15 @@ function CustomerPayments() {
                                                 handlePaymentChange
                                             }
                                             placeholder="Enter amount"
-                                            min="1"
+                                            min="0.01"
                                             step="0.01"
                                             required
+                                            disabled={
+                                                creatingPayment
+                                            }
                                         />
 
                                     </div>
-
 
                                     {/* DESCRIPTION */}
 
@@ -1333,12 +1666,18 @@ function CustomerPayments() {
                                                 handlePaymentChange
                                             }
                                             placeholder="Payment description"
+                                            disabled={
+                                                creatingPayment
+                                            }
                                         />
 
                                     </div>
 
                                 </div>
 
+                                {/* =================================================
+                                    OLD FORM ERROR
+                                ================================================= */}
 
                                 {paymentCreateError && (
 
@@ -1364,6 +1703,9 @@ function CustomerPayments() {
 
                                 )}
 
+                                {/* =================================================
+                                    FOOTER
+                                ================================================= */}
 
                                 <div className="customer-payment-modal-footer">
 
@@ -1379,7 +1721,6 @@ function CustomerPayments() {
                                         Cancel
                                     </button>
 
-
                                     <button
                                         type="submit"
                                         disabled={
@@ -1388,15 +1729,174 @@ function CustomerPayments() {
                                         className="customer-new-payment-submit"
                                     >
 
-                                        {creatingPayment
-                                            ? "Creating..."
-                                            : "Create Payment"}
+                                        {
+                                            creatingPayment
+                                                ? "Processing..."
+                                                : "Create Payment"
+                                        }
 
                                     </button>
 
                                 </div>
 
                             </form>
+
+                        </div>
+
+                    </div>
+
+                )}
+
+                {/* =================================================
+                    SUCCESS POPUP
+                ================================================= */}
+
+                {paymentSuccess && (
+
+                    <div className="customer-payment-result-overlay">
+
+                        <div className="customer-payment-result-modal success">
+
+                            <div className="customer-payment-success-icon">
+                                ✓
+                            </div>
+
+                            <h2>
+                                Payment Successful
+                            </h2>
+
+                            <p className="customer-payment-result-amount">
+
+                                ₹
+                                {paymentSuccess.amount.toLocaleString(
+                                    "en-IN"
+                                )}
+
+                                {" "}
+                                has been deducted from your account.
+
+                            </p>
+
+                            <div className="customer-payment-result-info">
+
+                                <div>
+
+                                    <span>
+                                        Payment ID
+                                    </span>
+
+                                    <strong>
+                                        {
+                                            paymentSuccess.paymentId
+                                        }
+                                    </strong>
+
+                                </div>
+
+                                <div>
+
+                                    <span>
+                                        Account ID
+                                    </span>
+
+                                    <strong>
+                                        {
+                                            paymentSuccess.accountId
+                                        }
+                                    </strong>
+
+                                </div>
+
+                                <div>
+
+                                    <span>
+                                        Amount
+                                    </span>
+
+                                    <strong>
+                                        ₹
+                                        {paymentSuccess.amount.toLocaleString(
+                                            "en-IN"
+                                        )}
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+                            <p className="customer-payment-success-text">
+
+                                Your payment has been successfully
+                                processed.
+
+                            </p>
+
+                            <button
+                                type="button"
+                                className="customer-payment-success-button"
+                                onClick={() =>
+                                    setPaymentSuccess(null)
+                                }
+                            >
+                                Done
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                )}
+
+                {/* =================================================
+                    INSUFFICIENT BALANCE WARNING POPUP
+                ================================================= */}
+
+                {paymentWarning && (
+
+                    <div className="customer-payment-result-overlay">
+
+                        <div className="customer-payment-result-modal warning">
+
+                            <div className="customer-payment-warning-icon">
+                                ⚠
+                            </div>
+
+                            <h2>
+                                Payment Not Completed
+                            </h2>
+
+                            <p className="customer-payment-warning-title">
+                                Insufficient Balance
+                            </p>
+
+                            <p className="customer-payment-warning-message">
+                                {
+                                    paymentWarning.message
+                                }
+                            </p>
+
+                            <div className="customer-payment-no-deduction">
+
+                                <span>
+                                    ⚠
+                                </span>
+
+                                <strong>
+                                    No money was deducted from
+                                    your account.
+                                </strong>
+
+                            </div>
+
+                            <button
+                                type="button"
+                                className="customer-payment-warning-button"
+                                onClick={() =>
+                                    setPaymentWarning(null)
+                                }
+                            >
+                                OK
+                            </button>
 
                         </div>
 

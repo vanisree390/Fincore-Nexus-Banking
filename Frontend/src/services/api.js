@@ -135,6 +135,9 @@ export const paymentApi = {
 
     create: (data) =>
         API.post("/api/payments", data),
+
+    process: (id) =>
+        API.put(`/api/payments/${id}/process`),
 };
 
 

@@ -10,16 +10,14 @@ public interface TransactionRepository
         extends JpaRepository<Transaction, Long> {
 
     Optional<Transaction> findByTransactionReference(
-            String transactionReference
-    );
+            String transactionReference);
 
-    List<Transaction> findByAccountIdOrderByTransactionDateDesc(
-            Long accountId
-    );
+    List<Transaction> findByCustomerId(
+            Long customerId);
 
-    List<Transaction> findByCustomerIdOrderByTransactionDateDesc(
-            Long customerId
-    );
+    List<Transaction> findByAccountId(
+            Long accountId);
 
-    List<Transaction> findAllByOrderByTransactionDateDesc();
+    List<Transaction> findByStatus(
+            String status);
 }

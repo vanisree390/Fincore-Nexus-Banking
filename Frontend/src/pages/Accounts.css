@@ -1,6 +1,6 @@
-    /* =========================================
-       FINCORE NEXUS - ACCOUNTS
-    ========================================= */
+/* =========================================
+      FINCORE NEXUS - ACCOUNTS
+   ========================================= */
 
 .accounts-page {
     padding: 34px 42px 60px;
@@ -808,3 +808,10 @@
         padding: 18px 20px;
     }
 }
+
+.account-status.pending { background:#fff7ed; color:#c2410c; }
+.account-status.pending > span { background:#f97316; }
+.account-status.rejected { background:#fef2f2; color:#dc2626; }
+.account-status.rejected > span { background:#ef4444; }
+.approve-action { color:#16a34a; }
+.reject-action { color:#dc2626; }

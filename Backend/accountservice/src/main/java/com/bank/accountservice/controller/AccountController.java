@@ -3,7 +3,9 @@ package com.bank.accountservice.controller;
 import com.bank.accountservice.dto.AccountRequest;
 import com.bank.accountservice.dto.AccountResponse;
 import com.bank.accountservice.service.AccountService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +24,10 @@ public class AccountController {
         this.accountService = accountService;
     }
 
+    // =====================================================
+    // CREATE ACCOUNT
+    // =====================================================
+
     @PostMapping
     public ResponseEntity<AccountResponse> createAccount(
             @Valid @RequestBody AccountRequest request) {
@@ -31,6 +37,23 @@ public class AccountController {
                 .body(accountService.createAccount(request));
     }
 
+    // =====================================================
+    // REQUEST NEW ACCOUNT
+    // =====================================================
+
+    @PostMapping("/request")
+    public ResponseEntity<AccountResponse> requestAccount(
+            @Valid @RequestBody AccountRequest request) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(accountService.requestAccount(request));
+    }
+
+    // =====================================================
+    // GET ALL ACCOUNTS
+    // =====================================================
+
     @GetMapping
     public ResponseEntity<List<AccountResponse>> getAllAccounts() {
 
@@ -38,6 +61,10 @@ public class AccountController {
                 accountService.getAllAccounts()
         );
     }
+
+    // =====================================================
+    // GET ACCOUNT BY ID
+    // =====================================================
 
     @GetMapping("/{id}")
     public ResponseEntity<AccountResponse> getAccount(
@@ -48,6 +75,10 @@ public class AccountController {
         );
     }
 
+    // =====================================================
+    // GET ACCOUNT BY ACCOUNT NUMBER
+    // =====================================================
+
     @GetMapping("/number/{accountNumber}")
     public ResponseEntity<AccountResponse> getByAccountNumber(
             @PathVariable String accountNumber) {
@@ -57,6 +88,10 @@ public class AccountController {
         );
     }
 
+    // =====================================================
+    // GET CUSTOMER ACCOUNTS
+    // =====================================================
+
     @GetMapping("/customer/{customerId}")
     public ResponseEntity<List<AccountResponse>> getCustomerAccounts(
             @PathVariable Long customerId) {
@@ -65,6 +100,50 @@ public class AccountController {
                 accountService.getCustomerAccounts(customerId)
         );
     }
+
+    // =====================================================
+    // APPROVE ACCOUNT
+    // =====================================================
+
+    @PutMapping("/{id}/approve")
+    public ResponseEntity<AccountResponse> approveAccount(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                accountService.approveAccount(id)
+        );
+    }
+
+    // =====================================================
+    // REJECT ACCOUNT
+    // =====================================================
+
+    @PutMapping("/{id}/reject")
+    public ResponseEntity<AccountResponse> rejectAccount(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                accountService.rejectAccount(id)
+        );
+    }
+
+    // =====================================================
+    // LOAN CREDIT
+    // =====================================================
+
+    @PutMapping("/{id}/loan-credit")
+    public ResponseEntity<AccountResponse> creditLoan(
+            @PathVariable Long id,
+            @RequestParam BigDecimal amount) {
+
+        return ResponseEntity.ok(
+                accountService.creditLoan(id, amount)
+        );
+    }
+
+    // =====================================================
+    // DEPOSIT
+    // =====================================================
 
     @PutMapping("/{id}/deposit")
     public ResponseEntity<AccountResponse> deposit(
@@ -76,6 +155,10 @@ public class AccountController {
         );
     }
 
+    // =====================================================
+    // WITHDRAW
+    // =====================================================
+
     @PutMapping("/{id}/withdraw")
     public ResponseEntity<AccountResponse> withdraw(
             @PathVariable Long id,
@@ -86,6 +169,10 @@ public class AccountController {
         );
     }
 
+    // =====================================================
+    // ACTIVATE
+    // =====================================================
+
     @PutMapping("/{id}/activate")
     public ResponseEntity<AccountResponse> activate(
             @PathVariable Long id) {
@@ -95,6 +182,10 @@ public class AccountController {
         );
     }
 
+    // =====================================================
+    // DEACTIVATE
+    // =====================================================
+
     @PutMapping("/{id}/deactivate")
     public ResponseEntity<AccountResponse> deactivate(
             @PathVariable Long id) {
@@ -103,6 +194,10 @@ public class AccountController {
                 accountService.deactivate(id)
         );
     }
+
+    // =====================================================
+    // DELETE
+    // =====================================================
 
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteAccount(

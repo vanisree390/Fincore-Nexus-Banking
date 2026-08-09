@@ -3,7 +3,9 @@ package com.bank.customerservice.controller;
 import com.bank.customerservice.dto.CustomerRequest;
 import com.bank.customerservice.dto.CustomerResponse;
 import com.bank.customerservice.service.CustomerService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -17,9 +19,16 @@ public class CustomerController {
 
     private final CustomerService customerService;
 
-    public CustomerController(CustomerService customerService) {
-        this.customerService = customerService;
+    public CustomerController(
+            CustomerService customerService) {
+
+        this.customerService =
+                customerService;
     }
+
+    // =====================================================
+    // CREATE
+    // =====================================================
 
     @PostMapping
     public ResponseEntity<CustomerResponse> createCustomer(
@@ -27,8 +36,14 @@ public class CustomerController {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(customerService.createCustomer(request));
+                .body(
+                        customerService.createCustomer(request)
+                );
     }
+
+    // =====================================================
+    // GET ALL
+    // =====================================================
 
     @GetMapping
     public ResponseEntity<List<CustomerResponse>> getAllCustomers() {
@@ -37,6 +52,10 @@ public class CustomerController {
                 customerService.getAllCustomers()
         );
     }
+
+    // =====================================================
+    // GET BY ID
+    // =====================================================
 
     @GetMapping("/{id}")
     public ResponseEntity<CustomerResponse> getCustomerById(
@@ -47,14 +66,24 @@ public class CustomerController {
         );
     }
 
+    // =====================================================
+    // GET BY CUSTOMER NUMBER
+    // =====================================================
+
     @GetMapping("/number/{customerNumber}")
     public ResponseEntity<CustomerResponse> getCustomerByNumber(
             @PathVariable String customerNumber) {
 
         return ResponseEntity.ok(
-                customerService.getCustomerByNumber(customerNumber)
+                customerService.getCustomerByNumber(
+                        customerNumber
+                )
         );
     }
+
+    // =====================================================
+    // UPDATE
+    // =====================================================
 
     @PutMapping("/{id}")
     public ResponseEntity<CustomerResponse> updateCustomer(
@@ -62,9 +91,16 @@ public class CustomerController {
             @Valid @RequestBody CustomerRequest request) {
 
         return ResponseEntity.ok(
-                customerService.updateCustomer(id, request)
+                customerService.updateCustomer(
+                        id,
+                        request
+                )
         );
     }
+
+    // =====================================================
+    // DELETE
+    // =====================================================
 
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteCustomer(
@@ -77,6 +113,10 @@ public class CustomerController {
         );
     }
 
+    // =====================================================
+    // ACTIVATE
+    // =====================================================
+
     @PutMapping("/{id}/activate")
     public ResponseEntity<CustomerResponse> activateCustomer(
             @PathVariable Long id) {
@@ -85,6 +125,10 @@ public class CustomerController {
                 customerService.activateCustomer(id)
         );
     }
+
+    // =====================================================
+    // DEACTIVATE
+    // =====================================================
 
     @PutMapping("/{id}/deactivate")
     public ResponseEntity<CustomerResponse> deactivateCustomer(

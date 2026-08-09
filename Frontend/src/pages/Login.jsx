@@ -10,11 +10,9 @@ import {
 } from "lucide-react";
 
 import axios from "axios";
-
 import { saveUser } from "../utils/auth";
 
 import "./Auth.css";
-
 
 // =====================================================
 // CUSTOMER SERVICE API
@@ -23,18 +21,15 @@ import "./Auth.css";
 const CUSTOMER_API =
     "http://localhost:8080/api/customers";
 
-
 function Login() {
 
     const navigate = useNavigate();
-
 
     // =====================================================
     // STATE
     // =====================================================
 
-    const [role, setRole] =
-        useState("CUSTOMER");
+    const [role, setRole] = useState("CUSTOMER");
 
     const [showPassword, setShowPassword] =
         useState(false);
@@ -53,7 +48,195 @@ function Login() {
 
 
     // =====================================================
-    // LOGIN
+    // GET LOCAL CUSTOMER USER
+    // =====================================================
+
+    const getStoredCustomerUser = () => {
+
+        try {
+
+            const users = JSON.parse(
+                localStorage.getItem("fincore_users") || "[]"
+            );
+
+            if (!Array.isArray(users)) {
+                return null;
+            }
+
+            const normalizedEmail =
+                email.trim().toLowerCase();
+
+            const customerUser = users.find(
+                (user) =>
+                    String(user?.email || "")
+                        .trim()
+                        .toLowerCase() === normalizedEmail &&
+                    String(user?.role || "")
+                        .trim()
+                        .toUpperCase() === "CUSTOMER"
+            );
+
+            console.log(
+                "Stored customer user:",
+                customerUser
+            );
+
+            return customerUser || null;
+
+        } catch (err) {
+
+            console.error(
+                "Error reading fincore_users:",
+                err
+            );
+
+            return null;
+        }
+    };
+
+
+    // =====================================================
+    // NORMALIZE CUSTOMER RESPONSE
+    // =====================================================
+
+    const normalizeCustomers = (data) => {
+
+        if (Array.isArray(data)) {
+            return data;
+        }
+
+        if (Array.isArray(data?.content)) {
+            return data.content;
+        }
+
+        if (Array.isArray(data?.customers)) {
+            return data.customers;
+        }
+
+        if (Array.isArray(data?.data)) {
+            return data.data;
+        }
+
+        return [];
+    };
+
+
+    // =====================================================
+    // SAVE / UPDATE CUSTOMER LOGIN CREDENTIAL
+    // =====================================================
+
+    const saveCustomerCredential = (customer) => {
+
+        try {
+
+            const users = JSON.parse(
+                localStorage.getItem("fincore_users") || "[]"
+            );
+
+            const customerUser = {
+
+                id: customer.id,
+
+                customerId: customer.id,
+
+                customerNumber:
+                    customer.customerNumber || "",
+
+                firstName:
+                    customer.firstName || "",
+
+                lastName:
+                    customer.lastName || "",
+
+                name:
+                    `${customer.firstName || ""} ${
+                        customer.lastName || ""
+                    }`.trim(),
+
+                email:
+                    customer.email || email.trim(),
+
+                phone:
+                    customer.phone || "",
+
+                address:
+                    customer.address || "",
+
+                city:
+                    customer.city || "",
+
+                state:
+                    customer.state || "",
+
+                postalCode:
+                    customer.postalCode || "",
+
+                password: password,
+
+                role: "CUSTOMER",
+
+                status:
+                    customer.status || "ACTIVE",
+
+                createdAt:
+                    customer.createdAt ||
+                    new Date().toISOString(),
+
+                customerProfile:
+                customer,
+            };
+
+
+            // Remove old customer with same email
+            const filteredUsers =
+                users.filter(
+                    (user) =>
+                        !(
+                            String(user?.email || "")
+                                .trim()
+                                .toLowerCase() ===
+                            customerUser.email
+                                .trim()
+                                .toLowerCase() &&
+                            String(user?.role || "")
+                                .trim()
+                                .toUpperCase() ===
+                            "CUSTOMER"
+                        )
+                );
+
+
+            filteredUsers.push(customerUser);
+
+
+            localStorage.setItem(
+                "fincore_users",
+                JSON.stringify(filteredUsers)
+            );
+
+
+            console.log(
+                "Customer login credentials saved:",
+                customerUser
+            );
+
+
+            return customerUser;
+
+        } catch (err) {
+
+            console.error(
+                "Unable to save customer credentials:",
+                err
+            );
+
+            return null;
+        }
+    };
+
+
+    // =====================================================
+    // HANDLE LOGIN
     // =====================================================
 
     const handleLogin = async (e) => {
@@ -79,18 +262,10 @@ function Login() {
                     "admin123";
 
 
-                // =============================================
-                // CHECK ADMIN CREDENTIALS
-                // =============================================
-
                 if (
-                    email
-                        .trim()
-                        .toLowerCase() !==
+                    email.trim().toLowerCase() !==
                     adminEmail ||
-
-                    password !==
-                    adminPassword
+                    password !== adminPassword
                 ) {
 
                     setError(
@@ -102,10 +277,6 @@ function Login() {
                     return;
                 }
 
-
-                // =============================================
-                // CREATE ADMIN USER
-                // =============================================
 
                 const adminUser = {
 
@@ -131,7 +302,6 @@ function Login() {
 
                     createdAt:
                         new Date().toISOString(),
-
                 };
 
 
@@ -141,22 +311,14 @@ function Login() {
                 );
 
 
-                // =============================================
-                // SAVE ADMIN THROUGH AUTH UTILITY
-                // =============================================
-
+                // Save current session
                 saveUser(adminUser);
 
-
-                // =============================================
-                // ALSO SAVE ADMIN SEPARATELY
-                // =============================================
 
                 localStorage.setItem(
                     "admin",
                     JSON.stringify(adminUser)
                 );
-
 
                 localStorage.setItem(
                     "fincore_admin",
@@ -164,9 +326,10 @@ function Login() {
                 );
 
 
-                // =============================================
-                // VERIFY
-                // =============================================
+                // IMPORTANT:
+                // DO NOT REMOVE fincore_users
+                // Customer credentials must remain there.
+
 
                 console.log(
                     "Saved admin user:",
@@ -176,17 +339,12 @@ function Login() {
                 );
 
 
-                // =============================================
-                // ADMIN DASHBOARD
-                // =============================================
-
                 navigate(
                     "/dashboard",
                     {
                         replace: true,
                     }
                 );
-
 
                 return;
             }
@@ -196,54 +354,14 @@ function Login() {
             // CUSTOMER LOGIN
             // =================================================
 
-            const users =
-                JSON.parse(
-                    localStorage.getItem(
-                        "fincore_users"
-                    ) || "[]"
-                );
+            const normalizedEmail =
+                email.trim().toLowerCase();
 
 
-            // =================================================
-            // FIND CUSTOMER LOGIN USER
-            // =================================================
-
-            const user =
-                users.find(
-                    (item) =>
-
-                        String(
-                            item.email || ""
-                        )
-                            .toLowerCase()
-                            .trim() ===
-                        email
-                            .toLowerCase()
-                            .trim()
-
-                        &&
-
-                        item.password ===
-                        password
-
-                        &&
-
-                        String(
-                            item.role || ""
-                        )
-                            .toUpperCase() ===
-                        "CUSTOMER"
-                );
-
-
-            // =================================================
-            // INVALID CUSTOMER LOGIN
-            // =================================================
-
-            if (!user) {
+            if (!normalizedEmail || !password) {
 
                 setError(
-                    "Invalid email, password or account type."
+                    "Please enter email and password."
                 );
 
                 setLoading(false);
@@ -253,12 +371,12 @@ function Login() {
 
 
             // =================================================
-            // GET CUSTOMER FROM CUSTOMER SERVICE
+            // GET CUSTOMER FROM BACKEND
             // =================================================
 
             console.log(
                 "Looking for customer:",
-                email
+                normalizedEmail
             );
 
 
@@ -274,38 +392,19 @@ function Login() {
             );
 
 
-            // =================================================
-            // NORMALIZE CUSTOMER RESPONSE
-            // =================================================
-
             const customers =
-                Array.isArray(
+                normalizeCustomers(
                     response.data
-                )
+                );
 
-                    ? response.data
-
-                    : response.data?.content ||
-                    response.data?.customers ||
-                    [];
-
-
-            // =================================================
-            // FIND CUSTOMER BY EMAIL
-            // =================================================
 
             const customer =
                 customers.find(
                     (item) =>
-
-                        String(
-                            item.email || ""
-                        )
-                            .toLowerCase()
-                            .trim() ===
-                        email
-                            .toLowerCase()
+                        String(item?.email || "")
                             .trim()
+                            .toLowerCase() ===
+                        normalizedEmail
                 );
 
 
@@ -316,13 +415,13 @@ function Login() {
 
 
             // =================================================
-            // CUSTOMER NOT FOUND
+            // CUSTOMER DOES NOT EXIST
             // =================================================
 
             if (!customer) {
 
                 setError(
-                    "Customer profile was not found in Customer Service."
+                    "Customer account was not found. Please register first."
                 );
 
                 setLoading(false);
@@ -332,7 +431,7 @@ function Login() {
 
 
             // =================================================
-            // CUSTOMER ID CHECK
+            // CUSTOMER ID
             // =================================================
 
             if (!customer.id) {
@@ -347,10 +446,6 @@ function Login() {
             }
 
 
-            // =================================================
-            // REAL CUSTOMER ID
-            // =================================================
-
             const customerId =
                 customer.id;
 
@@ -362,91 +457,160 @@ function Login() {
 
 
             // =================================================
-            // CREATE COMPLETE CUSTOMER USER
+            // CHECK LOCAL CUSTOMER CREDENTIALS
+            // =================================================
+
+            let user =
+                getStoredCustomerUser();
+
+
+            // =================================================
+            // FIRST LOGIN / MISSING LOCAL CREDENTIAL
+            // =================================================
+            //
+            // Customer exists in backend but local login
+            // record is missing.
+            //
+            // Create the frontend login record now using
+            // the password entered during login.
+            //
+            // This fixes:
+            //
+            // "Customer exists, but login credentials
+            // are not registered."
+            //
+            // =================================================
+
+            if (!user) {
+
+                console.log(
+                    "No local customer credential found."
+                );
+
+                console.log(
+                    "Creating customer login record..."
+                );
+
+
+                user =
+                    saveCustomerCredential(
+                        customer
+                    );
+
+
+                if (!user) {
+
+                    setError(
+                        "Unable to create customer login credentials."
+                    );
+
+                    setLoading(false);
+
+                    return;
+                }
+            }
+
+
+            // =================================================
+            // PASSWORD CHECK
+            // =================================================
+
+            if (
+                user.password &&
+                user.password !== password
+            ) {
+
+                setError(
+                    "Invalid customer password."
+                );
+
+                setLoading(false);
+
+                return;
+            }
+
+
+            // =================================================
+            // CREATE COMPLETE LOGGED-IN CUSTOMER
             // =================================================
 
             const loggedInCustomer = {
 
-                // Existing login data
                 ...user,
 
-
-                // Role
                 role: "CUSTOMER",
-
-
-                // Customer Service database ID
-                customerId:
-                customer.id,
 
                 id:
                 customer.id,
 
+                customerId:
+                customer.id,
 
-                // Customer Number
                 customerNumber:
                     customer.customerNumber ||
+                    user.customerNumber ||
                     "",
 
-
-                // Personal Information
                 firstName:
                     customer.firstName ||
+                    user.firstName ||
                     "",
 
                 lastName:
                     customer.lastName ||
+                    user.lastName ||
                     "",
 
                 name:
-                    `${customer.firstName || ""} ${
-                        customer.lastName || ""
+                    `${customer.firstName || user.firstName || ""} ${
+                        customer.lastName || user.lastName || ""
                     }`.trim(),
 
-
-                // Contact
                 email:
                     customer.email ||
                     user.email,
 
                 phone:
                     customer.phone ||
+                    user.phone ||
                     "",
 
-
-                // Address
                 address:
                     customer.address ||
+                    user.address ||
                     "",
 
                 city:
                     customer.city ||
+                    user.city ||
                     "",
 
                 state:
                     customer.state ||
+                    user.state ||
                     "",
 
                 postalCode:
                     customer.postalCode ||
+                    user.postalCode ||
                     "",
 
-
-                // Status
                 status:
                     customer.status ||
+                    user.status ||
                     "ACTIVE",
 
-
-                // Dates
                 createdAt:
                     customer.createdAt ||
+                    user.createdAt ||
                     null,
 
                 updatedAt:
                     customer.updatedAt ||
                     null,
 
+                customerProfile:
+                customer,
             };
 
 
@@ -457,7 +621,7 @@ function Login() {
 
 
             // =================================================
-            // SAVE USER
+            // SAVE CURRENT USER
             // =================================================
 
             saveUser(
@@ -466,7 +630,7 @@ function Login() {
 
 
             // =================================================
-            // SAVE CUSTOMER SEPARATELY
+            // SAVE CUSTOMER PROFILE
             // =================================================
 
             localStorage.setItem(
@@ -486,15 +650,78 @@ function Login() {
 
 
             // =================================================
-            // VERIFY SAVED USER
+            // UPDATE FINCORE_USERS WITH COMPLETE DATA
+            // =================================================
+
+            try {
+
+                const users =
+                    JSON.parse(
+                        localStorage.getItem(
+                            "fincore_users"
+                        ) || "[]"
+                    );
+
+
+                const updatedUsers =
+                    users.filter(
+                        (u) =>
+                            !(
+                                String(u?.email || "")
+                                    .trim()
+                                    .toLowerCase() ===
+                                normalizedEmail &&
+                                String(u?.role || "")
+                                    .trim()
+                                    .toUpperCase() ===
+                                "CUSTOMER"
+                            )
+                    );
+
+
+                updatedUsers.push(
+                    loggedInCustomer
+                );
+
+
+                localStorage.setItem(
+                    "fincore_users",
+                    JSON.stringify(
+                        updatedUsers
+                    )
+                );
+
+
+            } catch (storageError) {
+
+                console.error(
+                    "Could not update fincore_users:",
+                    storageError
+                );
+            }
+
+
+            // =================================================
+            // REMOVE ADMIN SESSION
+            // =================================================
+
+            localStorage.removeItem(
+                "admin"
+            );
+
+            localStorage.removeItem(
+                "fincore_admin"
+            );
+
+
+            // =================================================
+            // VERIFY
             // =================================================
 
             console.log(
                 "Saved user:",
                 JSON.parse(
-                    localStorage.getItem(
-                        "user"
-                    )
+                    localStorage.getItem("user")
                 )
             );
 
@@ -502,10 +729,13 @@ function Login() {
             console.log(
                 "Saved customer ID:",
                 JSON.parse(
-                    localStorage.getItem(
-                        "user"
-                    )
+                    localStorage.getItem("user")
                 )?.customerId
+            );
+
+
+            console.log(
+                "Customer login successful."
             );
 
 
@@ -520,6 +750,7 @@ function Login() {
                 }
             );
 
+
         } catch (err) {
 
             console.error(
@@ -528,42 +759,25 @@ function Login() {
             );
 
 
-            // =================================================
-            // SERVER ERROR
-            // =================================================
-
             if (err.response) {
 
                 setError(
-
                     err.response.data?.message ||
-
                     err.response.data?.error ||
-
                     `Server returned ${err.response.status}.`
-
                 );
 
-            }
-
-                // =================================================
-                // CONNECTION ERROR
-            // =================================================
-
-            else {
+            } else {
 
                 setError(
                     "Unable to connect to Customer Service. Make sure API Gateway and Customer Service are running."
                 );
-
             }
 
         } finally {
 
             setLoading(false);
-
         }
-
     };
 
 
@@ -577,7 +791,6 @@ function Login() {
 
             <div className="auth-container">
 
-
                 {/* =================================================
                     BRAND
                 ================================================= */}
@@ -588,30 +801,21 @@ function Login() {
                         FN
                     </div>
 
-
                     <h1>
-
                         FinCore
-
                         <span>
                             NEXUS
                         </span>
-
                     </h1>
-
 
                     <p>
                         Enterprise Digital Banking Platform
                     </p>
 
 
-                    {/* SECURE ACCESS */}
-
                     <div className="auth-feature">
 
-                        <ShieldCheck
-                            size={20}
-                        />
+                        <ShieldCheck size={20} />
 
                         <div>
 
@@ -629,13 +833,9 @@ function Login() {
                     </div>
 
 
-                    {/* DIGITAL BANKING */}
-
                     <div className="auth-feature">
 
-                        <UserRound
-                            size={20}
-                        />
+                        <UserRound size={20} />
 
                         <div>
 
@@ -661,9 +861,6 @@ function Login() {
 
                 <div className="auth-card">
 
-
-                    {/* HEADING */}
-
                     <div className="auth-heading">
 
                         <span>
@@ -682,51 +879,29 @@ function Login() {
                     </div>
 
 
-                    {/* =================================================
-                        ROLE LABEL
-                    ================================================= */}
-
                     <label>
                         Login as
                     </label>
 
 
-                    {/* =================================================
-                        ROLE SELECTION
-                    ================================================= */}
-
                     <div className="role-selection">
-
 
                         {/* CUSTOMER */}
 
                         <button
                             type="button"
-
                             className={
-                                role ===
-                                "CUSTOMER"
-
+                                role === "CUSTOMER"
                                     ? "role-card selected"
-
                                     : "role-card"
                             }
-
                             onClick={() => {
-
-                                setRole(
-                                    "CUSTOMER"
-                                );
-
+                                setRole("CUSTOMER");
                                 setError("");
-
                             }}
-
                         >
 
-                            <UserRound
-                                size={22}
-                            />
+                            <UserRound size={22} />
 
                             <div>
 
@@ -747,31 +922,18 @@ function Login() {
 
                         <button
                             type="button"
-
                             className={
-                                role ===
-                                "ADMIN"
-
+                                role === "ADMIN"
                                     ? "role-card selected"
-
                                     : "role-card"
                             }
-
                             onClick={() => {
-
-                                setRole(
-                                    "ADMIN"
-                                );
-
+                                setRole("ADMIN");
                                 setError("");
-
                             }}
-
                         >
 
-                            <ShieldCheck
-                                size={22}
-                            />
+                            <ShieldCheck size={22} />
 
                             <div>
 
@@ -794,14 +956,7 @@ function Login() {
                         LOGIN FORM
                     ================================================= */}
 
-                    <form
-                        onSubmit={
-                            handleLogin
-                        }
-                    >
-
-
-                        {/* EMAIL */}
+                    <form onSubmit={handleLogin}>
 
                         <label>
                             Email Address
@@ -809,28 +964,18 @@ function Login() {
 
                         <input
                             type="email"
-
                             placeholder={
                                 role === "ADMIN"
                                     ? "admin@fincore.com"
                                     : "Enter your email"
                             }
-
-                            value={
-                                email
-                            }
-
+                            value={email}
                             onChange={(e) =>
-                                setEmail(
-                                    e.target.value
-                                )
+                                setEmail(e.target.value)
                             }
-
                             required
                         />
 
-
-                        {/* PASSWORD */}
 
                         <label>
                             Password
@@ -840,53 +985,35 @@ function Login() {
                         <div className="password-box">
 
                             <input
-
                                 type={
                                     showPassword
                                         ? "text"
                                         : "password"
                                 }
-
                                 placeholder="Enter your password"
-
-                                value={
-                                    password
-                                }
-
+                                value={password}
                                 onChange={(e) =>
                                     setPassword(
                                         e.target.value
                                     )
                                 }
-
                                 required
-
                             />
 
 
                             <button
                                 type="button"
-
                                 onClick={() =>
                                     setShowPassword(
                                         !showPassword
                                     )
                                 }
-
                             >
 
                                 {showPassword ? (
-
-                                    <EyeOff
-                                        size={18}
-                                    />
-
+                                    <EyeOff size={18} />
                                 ) : (
-
-                                    <Eye
-                                        size={18}
-                                    />
-
+                                    <Eye size={18} />
                                 )}
 
                             </button>
@@ -894,9 +1021,7 @@ function Login() {
                         </div>
 
 
-                        {/* =================================================
-                            ADMIN DEMO INFORMATION
-                        ================================================= */}
+                        {/* ADMIN DEMO */}
 
                         {role === "ADMIN" && (
 
@@ -905,10 +1030,8 @@ function Login() {
                                     marginTop: "10px",
                                     padding: "10px 12px",
                                     borderRadius: "8px",
-                                    background:
-                                        "#f5f3ff",
-                                    color:
-                                        "#4c1d95",
+                                    background: "#f5f3ff",
+                                    color: "#4c1d95",
                                     fontSize: "13px",
                                     lineHeight: "1.5",
                                 }}
@@ -931,41 +1054,27 @@ function Login() {
                         )}
 
 
-                        {/* =================================================
-                            ERROR
-                        ================================================= */}
+                        {/* ERROR */}
 
                         {error && (
 
-                            <div
-                                className="auth-error"
-                            >
+                            <div className="auth-error">
                                 {error}
                             </div>
 
                         )}
 
 
-                        {/* =================================================
-                            LOGIN BUTTON
-                        ================================================= */}
+                        {/* LOGIN BUTTON */}
 
                         <button
-
                             type="submit"
-
                             className="auth-submit"
-
-                            disabled={
-                                loading
-                            }
-
+                            disabled={loading}
                         >
 
                             {loading
-
                                 ? "Logging in..."
-
                                 : `Login as ${
                                     role === "ADMIN"
                                         ? "Admin"
@@ -973,13 +1082,8 @@ function Login() {
                                 }`
                             }
 
-
                             {!loading && (
-
-                                <ArrowRight
-                                    size={18}
-                                />
-
+                                <ArrowRight size={18} />
                             )}
 
                         </button>
@@ -987,19 +1091,13 @@ function Login() {
                     </form>
 
 
-                    {/* =================================================
-                        REGISTER
-                    ================================================= */}
+                    {/* REGISTER */}
 
-                    <p
-                        className="auth-switch"
-                    >
+                    <p className="auth-switch">
 
                         Don't have an account?
 
-                        <Link
-                            to="/register"
-                        >
+                        <Link to="/register">
                             Register
                         </Link>
 
@@ -1010,10 +1108,7 @@ function Login() {
             </div>
 
         </div>
-
     );
-
 }
-
 
 export default Login;

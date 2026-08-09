@@ -123,7 +123,7 @@ function Loans() {
             const payload = {
                 customerId: Number(form.customerId),
                 loanType: form.loanType,
-                principalAmount: Number(
+                loanAmount: Number(
                     form.principalAmount
                 ),
                 interestRate: Number(
@@ -1061,6 +1061,7 @@ function Loans() {
                                         {Number(
                                             selectedLoan.principalAmount ||
                                             selectedLoan.amount ||
+                                            selectedLoan.loanAmount ||
                                             0
                                         ).toLocaleString(
                                             "en-IN"

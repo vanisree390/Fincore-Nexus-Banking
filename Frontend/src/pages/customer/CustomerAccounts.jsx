@@ -31,6 +31,13 @@ function CustomerAccounts() {
     const [showDetails, setShowDetails] =
         useState(false);
 
+    const [showRequestModal, setShowRequestModal] = useState(false);
+    const [requestForm, setRequestForm] = useState({
+        accountType: "SAVINGS",
+        currency: "INR"
+    });
+    const [requesting, setRequesting] = useState(false);
+
 
     // =====================================================
     // LOAD LOGGED-IN USER
@@ -103,114 +110,30 @@ function CustomerAccounts() {
     // =====================================================
 
     const loadAccounts = async (customerId) => {
-
         try {
-
             setLoading(true);
             setError("");
 
-            console.log(
-                "Loading accounts for customer:",
-                customerId
+            const response = await axios.get(
+                `${API_URL}/customer/${customerId}`
             );
 
+            const data = Array.isArray(response.data)
+                ? response.data
+                : response.data?.content || response.data?.accounts || [];
 
-            // =================================================
-            // FIRST TRY CUSTOMER-SPECIFIC ENDPOINT
-            // =================================================
-
-            try {
-
-                const response =
-                    await axios.get(
-                        `${API_URL}/customer/${customerId}`
-                    );
-
-                const data =
-                    Array.isArray(response.data)
-                        ? response.data
-                        : response.data?.content ||
-                        response.data?.accounts ||
-                        [];
-
-                setAccounts(data);
-
-                console.log(
-                    "CUSTOMER ACCOUNTS:",
-                    data
-                );
-
-                return;
-
-            } catch (customerEndpointError) {
-
-                console.warn(
-                    "Customer account endpoint not available. Using all accounts and filtering.",
-                    customerEndpointError
-                );
-
-            }
-
-
-            // =================================================
-            // FALLBACK: GET ALL ACCOUNTS
-            // =================================================
-
-            const response =
-                await axios.get(API_URL);
-
-            const data =
-                Array.isArray(response.data)
-                    ? response.data
-                    : response.data?.content ||
-                    response.data?.accounts ||
-                    [];
-
-
-            // =================================================
-            // FILTER BY CUSTOMER ID
-            // =================================================
-
-            const customerAccounts =
-                data.filter(
-                    (account) =>
-                        String(
-                            account.customerId
-                        ) ===
-                        String(customerId)
-                );
-
-
-            console.log(
-                "FILTERED CUSTOMER ACCOUNTS:",
-                customerAccounts
-            );
-
-            setAccounts(
-                customerAccounts
-            );
-
+            setAccounts(data);
         } catch (err) {
-
-            console.error(
-                "Account Service error:",
-                err
-            );
-
+            console.error("Account Service error:", err);
             setError(
-                "Unable to load your accounts. Make sure Account Service and API Gateway are running."
+                err.response?.data?.message ||
+                "Unable to load your accounts."
             );
-
             setAccounts([]);
-
         } finally {
-
             setLoading(false);
-
         }
-
     };
-
 
     // =====================================================
     // REFRESH
@@ -238,11 +161,39 @@ function CustomerAccounts() {
     // =====================================================
 
     const handleNewAccount = () => {
+        setRequestForm({ accountType: "SAVINGS", currency: "INR" });
+        setShowRequestModal(true);
+    };
 
-        alert(
-            "New Account request feature will be available soon."
-        );
+    const handleRequestAccount = async (e) => {
+        e.preventDefault();
 
+        const id = user?.customerId || user?.id;
+        if (!id) {
+            setError("Customer ID is missing. Please login again.");
+            return;
+        }
+
+        try {
+            setRequesting(true);
+            await axios.post(`${API_URL}/request`, {
+                customerId: Number(id),
+                accountType: requestForm.accountType,
+                currency: requestForm.currency,
+                initialDeposit: 0
+            });
+
+            setShowRequestModal(false);
+            alert("Account request submitted. It is now PENDING admin approval.");
+            await loadAccounts(id);
+        } catch (err) {
+            alert(
+                err.response?.data?.message ||
+                "Unable to submit account request."
+            );
+        } finally {
+            setRequesting(false);
+        }
     };
 
 
@@ -1083,6 +1034,52 @@ function CustomerAccounts() {
                     )}
 
             </div>
+
+            {showRequestModal && (
+                <div className="customer-modal-overlay">
+                    <div className="customer-account-modal">
+                        <div className="customer-modal-header">
+                            <div>
+                                <span>ACCOUNT REQUEST</span>
+                                <h2>Request New Account</h2>
+                            </div>
+                            <button type="button" onClick={() => setShowRequestModal(false)}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleRequestAccount}>
+                            <div className="customer-account-details">
+                                <div>
+                                    <label>Account Type</label>
+                                    <select
+                                        value={requestForm.accountType}
+                                        onChange={(e) => setRequestForm({ ...requestForm, accountType: e.target.value })}
+                                    >
+                                        <option value="SAVINGS">Savings</option>
+                                        <option value="CURRENT">Current</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label>Currency</label>
+                                    <select
+                                        value={requestForm.currency}
+                                        onChange={(e) => setRequestForm({ ...requestForm, currency: e.target.value })}
+                                    >
+                                        <option value="INR">INR</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="customer-modal-footer">
+                                <button type="button" onClick={() => setShowRequestModal(false)}>Cancel</button>
+                                <button type="submit" disabled={requesting}>
+                                    {requesting ? "Submitting..." : "Submit Request"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
         </CustomerLayout>
 

@@ -1,187 +1,122 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 
-import {
-    ArrowLeftRight,
-    RefreshCw,
-    Search,
-    Eye,
-    X,
-    Plus,
-} from "lucide-react";
-
 import CustomerLayout from "../../components/layout/CustomerLayout";
-
 import "./CustomerTransactions.css";
 
-const API_URL =
-    "http://localhost:8080/api/transactions";
+const API_URL = "http://localhost:8080/api/transactions";
 
-function CustomerTransactions() {
-
-    const [transactions, setTransactions] = useState([]);
-    const [filteredTransactions, setFilteredTransactions] =
-        useState([]);
-
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    const [search, setSearch] = useState("");
-
-    const [selectedTransaction, setSelectedTransaction] =
-        useState(null);
-
-    const [showDetails, setShowDetails] = useState(false);
-
-    const [showNewTransaction, setShowNewTransaction] =
-        useState(false);
-
+const CustomerTransactions = () => {
 
     // =====================================================
-    // GET LOGGED-IN USER
+    // GET LOGGED-IN CUSTOMER
     // =====================================================
 
     const getLoggedInUser = () => {
-
         try {
-
             return JSON.parse(
-                localStorage.getItem("user") ||
-                localStorage.getItem("fincore_user") ||
-                "null"
+                localStorage.getItem("user") || "{}"
             );
-
-        } catch (error) {
-
+        } catch (err) {
             console.error(
                 "Unable to read logged-in user:",
-                error
+                err
             );
 
-            return null;
+            return {};
         }
     };
 
-
-    // =====================================================
-    // GET CUSTOMER ID
-    // =====================================================
-
     const getCustomerId = () => {
-
         const user = getLoggedInUser();
-
-        if (!user) {
-            return null;
-        }
 
         return (
             user.customerId ||
-            user.customerNumber ||
-            user.id
+            user.id ||
+            10
         );
     };
 
+    const customerId = getCustomerId();
+
+    // =====================================================
+    // STATE
+    // =====================================================
+
+    const [transactions, setTransactions] = useState([]);
+
+    const [loading, setLoading] = useState(false);
+
+    const [error, setError] = useState("");
+
+    const [searchTerm, setSearchTerm] = useState("");
+
+    const [showModal, setShowModal] = useState(false);
+
+    const [creatingTransaction, setCreatingTransaction] =
+        useState(false);
+
+    const [formError, setFormError] = useState("");
+
+    // =====================================================
+    // FORM
+    // =====================================================
+
+    const [formData, setFormData] = useState({
+        customerId: customerId,
+        accountId: "",
+        transactionType: "DEPOSIT",
+        amount: "",
+        description: ""
+    });
 
     // =====================================================
     // LOAD TRANSACTIONS
     // =====================================================
 
-    const loadTransactions = async () => {
+    const fetchTransactions = async () => {
 
         try {
 
             setLoading(true);
             setError("");
 
-            const customerId = getCustomerId();
-
             console.log(
-                "Logged-in customer ID:",
+                "Loading transactions for customer:",
                 customerId
             );
 
-            if (!customerId) {
-
-                setError(
-                    "Customer ID is missing from the logged-in user."
-                );
-
-                setTransactions([]);
-
-                return;
-            }
-
-
-            const response =
-                await axios.get(API_URL);
-
+            const response = await axios.get(
+                `${API_URL}/customer/${customerId}`
+            );
 
             console.log(
-                "Transaction Service response:",
+                "Transactions response:",
                 response.data
             );
 
+            const data = Array.isArray(response.data)
+                ? response.data
+                : response.data?.content ||
+                response.data?.transactions ||
+                [];
 
-            const data =
-                Array.isArray(response.data)
-                    ? response.data
-                    : response.data?.content ||
-                    response.data?.transactions ||
-                    [];
+            setTransactions(data);
 
-
-            // =================================================
-            // FILTER CUSTOMER TRANSACTIONS
-            // =================================================
-
-            const customerTransactions =
-                data.filter(
-                    (transaction) => {
-
-                        const transactionCustomerId =
-                            transaction.customerId;
-
-                        const transactionAccountCustomerId =
-                            transaction.account?.customerId;
-
-
-                        return (
-                            String(
-                                transactionCustomerId
-                            ) === String(customerId)
-                            ||
-                            String(
-                                transactionAccountCustomerId
-                            ) === String(customerId)
-                        );
-                    }
-                );
-
-
-            console.log(
-                "Customer transactions:",
-                customerTransactions
-            );
-
-
-            setTransactions(
-                customerTransactions
-            );
-
-        } catch (error) {
+        } catch (err) {
 
             console.error(
-                "Customer transaction error:",
-                error
+                "Error fetching transactions:",
+                err
             );
 
+            setTransactions([]);
 
             setError(
-                error.response?.data?.message ||
+                err.response?.data?.message ||
+                err.response?.data?.error ||
                 "Unable to load transactions. Make sure Transaction Service and API Gateway are running."
             );
-
 
         } finally {
 
@@ -191,85 +126,262 @@ function CustomerTransactions() {
 
     };
 
-
     // =====================================================
     // INITIAL LOAD
     // =====================================================
 
     useEffect(() => {
 
-        loadTransactions();
+        fetchTransactions();
 
     }, []);
 
+    // =====================================================
+    // FORM CHANGE
+    // =====================================================
+
+    const handleChange = (e) => {
+
+        const {
+            name,
+            value
+        } = e.target;
+
+        setFormData((previous) => ({
+            ...previous,
+            [name]: value
+        }));
+
+    };
+
+    // =====================================================
+    // OPEN NEW TRANSACTION
+    // =====================================================
+
+    const openModal = () => {
+
+        setFormData({
+            customerId: customerId,
+            accountId: "",
+            transactionType: "DEPOSIT",
+            amount: "",
+            description: ""
+        });
+
+        setFormError("");
+
+        setShowModal(true);
+
+    };
+
+    // =====================================================
+    // CLOSE MODAL
+    // =====================================================
+
+    const closeModal = () => {
+
+        if (creatingTransaction) {
+            return;
+        }
+
+        setShowModal(false);
+
+        setFormError("");
+
+        setFormData({
+            customerId: customerId,
+            accountId: "",
+            transactionType: "DEPOSIT",
+            amount: "",
+            description: ""
+        });
+
+    };
+
+    // =====================================================
+    // CREATE TRANSACTION
+    // =====================================================
+
+    const handleSubmit = async (e) => {
+
+        e.preventDefault();
+
+        setFormError("");
+
+        // -----------------------------
+        // CUSTOMER ID
+        // -----------------------------
+
+        if (!customerId) {
+
+            setFormError(
+                "Customer ID was not found. Please login again."
+            );
+
+            return;
+
+        }
+
+        // -----------------------------
+        // ACCOUNT ID
+        // -----------------------------
+
+        if (!formData.accountId) {
+
+            setFormError(
+                "Please enter Account ID."
+            );
+
+            return;
+
+        }
+
+        // -----------------------------
+        // AMOUNT
+        // -----------------------------
+
+        if (!formData.amount) {
+
+            setFormError(
+                "Please enter transaction amount."
+            );
+
+            return;
+
+        }
+
+        if (Number(formData.amount) <= 0) {
+
+            setFormError(
+                "Amount must be greater than zero."
+            );
+
+            return;
+
+        }
+
+        try {
+
+            setCreatingTransaction(true);
+
+            const payload = {
+
+                customerId:
+                    Number(customerId),
+
+                accountId:
+                    Number(formData.accountId),
+
+                amount:
+                    Number(formData.amount),
+
+                transactionType:
+                formData.transactionType,
+
+                description:
+                    formData.description || ""
+
+            };
+
+            console.log(
+                "Creating transaction:",
+                payload
+            );
+
+            await axios.post(
+                API_URL,
+                payload
+            );
+
+            // -----------------------------
+            // CLOSE MODAL
+            // -----------------------------
+
+            setShowModal(false);
+
+            // -----------------------------
+            // RESET FORM
+            // -----------------------------
+
+            setFormData({
+                customerId: customerId,
+                accountId: "",
+                transactionType: "DEPOSIT",
+                amount: "",
+                description: ""
+            });
+
+            // -----------------------------
+            // REFRESH
+            // -----------------------------
+
+            await fetchTransactions();
+
+        } catch (err) {
+
+            console.error(
+                "Transaction creation error:",
+                err
+            );
+
+            console.error(
+                "Backend response:",
+                err.response?.data
+            );
+
+            setFormError(
+                err.response?.data?.message ||
+                err.response?.data?.error ||
+                "Unable to create transaction. Please check Transaction Service."
+            );
+
+        } finally {
+
+            setCreatingTransaction(false);
+
+        }
+
+    };
 
     // =====================================================
     // SEARCH
     // =====================================================
 
-    useEffect(() => {
+    const filteredTransactions =
+        transactions.filter((transaction) => {
 
-        const keyword =
-            search
-                .toLowerCase()
-                .trim();
+            const keyword =
+                searchTerm
+                    .toLowerCase()
+                    .trim();
 
+            if (!keyword) {
+                return true;
+            }
 
-        if (!keyword) {
+            return [
+                transaction.transactionReference,
+                transaction.transactionId,
+                transaction.accountId,
+                transaction.transactionType,
+                transaction.type,
+                transaction.status,
+                transaction.description,
+                transaction.amount
+            ]
+                .filter(
+                    (value) =>
+                        value !== null &&
+                        value !== undefined
+                )
+                .some(
+                    (value) =>
+                        String(value)
+                            .toLowerCase()
+                            .includes(keyword)
+                );
 
-            setFilteredTransactions(
-                transactions
-            );
-
-            return;
-        }
-
-
-        const result =
-            transactions.filter(
-                (transaction) => {
-
-                    return [
-
-                        transaction.id,
-
-                        transaction.transactionId,
-
-                        transaction.accountId,
-
-                        transaction.transactionType,
-
-                        transaction.type,
-
-                        transaction.status,
-
-                        transaction.amount,
-
-                    ]
-                        .filter(
-                            (value) =>
-                                value !== null &&
-                                value !== undefined
-                        )
-                        .some(
-                            (value) =>
-                                String(value)
-                                    .toLowerCase()
-                                    .includes(
-                                        keyword
-                                    )
-                        );
-
-                }
-            );
-
-
-        setFilteredTransactions(
-            result
-        );
-
-    }, [transactions, search]);
-
+        });
 
     // =====================================================
     // STATUS
@@ -285,31 +397,25 @@ function CustomerTransactions() {
 
     };
 
-
     // =====================================================
     // TRANSACTION TYPE
     // =====================================================
 
-    const getTransactionType = (
-        transaction
-    ) => {
+    const getTransactionType = (transaction) => {
 
-        return (
+        return String(
             transaction.transactionType ||
             transaction.type ||
-            "TRANSFER"
-        );
+            "TRANSACTION"
+        ).toUpperCase();
 
     };
-
 
     // =====================================================
     // AMOUNT
     // =====================================================
 
-    const getAmount = (
-        transaction
-    ) => {
+    const getAmount = (transaction) => {
 
         return Number(
             transaction.amount ||
@@ -319,42 +425,45 @@ function CustomerTransactions() {
 
     };
 
-
     // =====================================================
-    // TRANSACTION ID
+    // FORMAT AMOUNT
     // =====================================================
 
-    const getTransactionId = (
-        transaction,
-        index
-    ) => {
+    const formatAmount = (amount) => {
 
-        return (
-            transaction.transactionId ||
-            transaction.id ||
-            `TXN-${index + 1}`
+        return Number(amount || 0).toLocaleString(
+            "en-IN",
+            {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }
         );
 
     };
 
-
     // =====================================================
-    // ACCOUNT ID
+    // FORMAT DATE
     // =====================================================
 
-    const getAccountId = (
-        transaction
-    ) => {
+    const formatDate = (date) => {
 
-        return (
-            transaction.accountId ||
-            transaction.account?.id ||
-            transaction.account?.accountId ||
-            "-"
-        );
+        if (!date) {
+            return "-";
+        }
+
+        try {
+
+            return new Date(date).toLocaleString(
+                "en-IN"
+            );
+
+        } catch {
+
+            return date;
+
+        }
 
     };
-
 
     // =====================================================
     // STATISTICS
@@ -363,14 +472,12 @@ function CustomerTransactions() {
     const totalTransactions =
         transactions.length;
 
-
-    const completedTransactions =
+    const successfulTransactions =
         transactions.filter(
             (transaction) =>
                 getStatus(transaction) ===
-                "COMPLETED"
+                "SUCCESS"
         ).length;
-
 
     const pendingTransactions =
         transactions.filter(
@@ -379,45 +486,12 @@ function CustomerTransactions() {
                 "PENDING"
         ).length;
 
-
-    const totalVolume =
+    const transactionVolume =
         transactions.reduce(
-            (total, transaction) =>
-                total +
-                getAmount(transaction),
+            (sum, transaction) =>
+                sum + getAmount(transaction),
             0
         );
-
-
-    // =====================================================
-    // VIEW DETAILS
-    // =====================================================
-
-    const viewTransaction = (
-        transaction
-    ) => {
-
-        setSelectedTransaction(
-            transaction
-        );
-
-        setShowDetails(true);
-
-    };
-
-
-    // =====================================================
-    // CLOSE DETAILS
-    // =====================================================
-
-    const closeDetails = () => {
-
-        setSelectedTransaction(null);
-
-        setShowDetails(false);
-
-    };
-
 
     // =====================================================
     // RENDER
@@ -429,67 +503,51 @@ function CustomerTransactions() {
 
             <div className="customer-transactions-page">
 
-
                 {/* =================================================
                     HEADER
                 ================================================= */}
 
-                <div className="customer-transactions-header">
+                <div className="transactions-header">
 
                     <div>
 
-                        <span className="customer-transactions-eyebrow">
-                            FINCORE NEXUS / CUSTOMER
-                        </span>
+                        <div className="breadcrumb">
+                            FINCORE NEXUS / MY TRANSACTIONS
+                        </div>
 
                         <h1>
                             My Transactions
                         </h1>
 
                         <p>
-                            View and monitor your
-                            banking transactions.
+                            View and monitor your banking transactions.
                         </p>
 
                     </div>
 
-
-                    {/* HEADER BUTTONS */}
-
-                    <div className="customer-transactions-header-actions">
-
-                        {/* NEW TRANSACTION */}
+                    <div className="header-actions">
 
                         <button
                             type="button"
-                            className="customer-new-transaction-button"
-                            onClick={() =>
-                                setShowNewTransaction(true)
-                            }
+                            className="new-transaction-btn"
+                            onClick={openModal}
                         >
 
-                            <Plus
-                                size={17}
-                            />
+                            <span>
+                                ＋
+                            </span>
 
                             New Transaction
 
                         </button>
 
-
-                        {/* REFRESH */}
-
                         <button
                             type="button"
-                            className="customer-transactions-refresh"
-                            onClick={
-                                loadTransactions
-                            }
+                            className="refresh-btn"
+                            onClick={fetchTransactions}
                         >
 
-                            <RefreshCw
-                                size={17}
-                            />
+                            ↻
 
                             Refresh
 
@@ -501,95 +559,53 @@ function CustomerTransactions() {
 
 
                 {/* =================================================
-                    SUMMARY
+                    ERROR
                 ================================================= */}
 
-                <div className="customer-transaction-summary">
+                {error && (
 
+                    <div className="error-message">
+
+                        {error}
+
+                        <button
+                            type="button"
+                            onClick={fetchTransactions}
+                            style={{
+                                marginLeft: "12px"
+                            }}
+                        >
+                            Retry
+                        </button>
+
+                    </div>
+
+                )}
+
+
+                {/* =================================================
+                    STATISTICS
+                ================================================= */}
+
+                <div className="transaction-stats">
 
                     {/* TOTAL */}
 
-                    <div className="customer-transaction-summary-card">
+                    <div className="stat-card">
 
-                        <div className="transaction-summary-icon purple">
-
-                            <ArrowLeftRight
-                                size={22}
-                            />
-
+                        <div className="stat-icon">
+                            ⇄
                         </div>
 
                         <div>
 
-                            <span>
+                            <p>
                                 Total Transactions
-                            </span>
+                            </p>
 
-                            <strong>
+                            <h2>
                                 {totalTransactions}
-                            </strong>
-
-                            <small>
-                                All your transactions
-                            </small>
-
-                        </div>
-
-                    </div>
-
-
-                    {/* COMPLETED */}
-
-                    <div className="customer-transaction-summary-card">
-
-                        <div className="transaction-summary-icon green">
-
-                            ✓
-
-                        </div>
-
-                        <div>
-
-                            <span>
-                                Completed
-                            </span>
-
-                            <strong>
-                                {completedTransactions}
-                            </strong>
-
-                            <small>
-                                Successfully processed
-                            </small>
-
-                        </div>
-
-                    </div>
-
-
-                    {/* PENDING */}
-
-                    <div className="customer-transaction-summary-card">
-
-                        <div className="transaction-summary-icon orange">
-
-                            ◷
-
-                        </div>
-
-                        <div>
-
-                            <span>
-                                Pending
-                            </span>
-
-                            <strong>
-                                {pendingTransactions}
-                            </strong>
-
-                            <small>
-                                Awaiting processing
-                            </small>
+                            </h2>
 
                         </div>
 
@@ -598,30 +614,70 @@ function CustomerTransactions() {
 
                     {/* VOLUME */}
 
-                    <div className="customer-transaction-summary-card">
+                    <div className="stat-card">
 
-                        <div className="transaction-summary-icon blue">
-
+                        <div className="stat-icon">
                             ₹
-
                         </div>
 
                         <div>
 
-                            <span>
+                            <p>
                                 Transaction Volume
-                            </span>
+                            </p>
 
-                            <strong>
+                            <h2>
                                 ₹
-                                {totalVolume.toLocaleString(
-                                    "en-IN"
+                                {formatAmount(
+                                    transactionVolume
                                 )}
-                            </strong>
+                            </h2>
 
-                            <small>
-                                Total transaction value
-                            </small>
+                        </div>
+
+                    </div>
+
+
+                    {/* SUCCESSFUL */}
+
+                    <div className="stat-card">
+
+                        <div className="stat-icon">
+                            ✓
+                        </div>
+
+                        <div>
+
+                            <p>
+                                Successful
+                            </p>
+
+                            <h2>
+                                {successfulTransactions}
+                            </h2>
+
+                        </div>
+
+                    </div>
+
+
+                    {/* PENDING */}
+
+                    <div className="stat-card">
+
+                        <div className="stat-icon">
+                            ◷
+                        </div>
+
+                        <div>
+
+                            <p>
+                                Pending
+                            </p>
+
+                            <h2>
+                                {pendingTransactions}
+                            </h2>
 
                         </div>
 
@@ -634,272 +690,173 @@ function CustomerTransactions() {
                     TRANSACTION DIRECTORY
                 ================================================= */}
 
-                <div className="customer-transactions-panel">
+                <div className="transaction-directory">
 
-
-                    {/* PANEL HEADER */}
-
-                    <div className="customer-transactions-panel-header">
+                    <div className="directory-header">
 
                         <div>
 
-                            <span>
+                            <div className="section-label">
                                 TRANSACTION DIRECTORY
-                            </span>
+                            </div>
 
                             <h2>
-                                Your transactions
+                                Your banking transactions
                             </h2>
 
                         </div>
 
-                        <span>
-
-                            {
-                                filteredTransactions.length
-                            }{" "}
-
+                        <strong>
+                            {filteredTransactions.length}
+                            {" "}
                             transactions
+                        </strong>
 
+                    </div>
+
+
+                    {/* SEARCH */}
+
+                    <div className="transaction-search">
+
+                        <span>
+                            ⌕
                         </span>
 
-                    </div>
-
-
-                    {/* =================================================
-                        SEARCH
-                    ================================================= */}
-
-                    <div className="customer-transaction-toolbar">
-
-                        <div className="customer-transaction-search">
-
-                            <Search
-                                size={18}
-                            />
-
-                            <input
-                                type="text"
-                                placeholder="Search transaction, account, type or status..."
-                                value={
-                                    search
-                                }
-                                onChange={(
-                                    e
-                                ) =>
-                                    setSearch(
-                                        e.target.value
-                                    )
-                                }
-                            />
-
-                        </div>
+                        <input
+                            type="text"
+                            placeholder="Search transaction ID, account, type or status..."
+                            value={searchTerm}
+                            onChange={(e) =>
+                                setSearchTerm(
+                                    e.target.value
+                                )
+                            }
+                        />
 
                     </div>
 
 
-                    {/* =================================================
-                        ERROR
-                    ================================================= */}
+                    {/* TABLE */}
 
-                    {error && (
+                    <div className="transaction-table-wrapper">
 
-                        <div className="customer-transaction-error">
+                        <table className="transaction-table">
 
-                            <div>
+                            <thead>
 
-                                <strong>
-                                    Transaction Service unavailable
-                                </strong>
+                            <tr>
 
-                                <p>
-                                    {error}
-                                </p>
+                                <th>
+                                    TRANSACTION ID
+                                </th>
 
-                            </div>
+                                <th>
+                                    ACCOUNT ID
+                                </th>
 
-                            <button
-                                type="button"
-                                onClick={
-                                    loadTransactions
-                                }
-                            >
+                                <th>
+                                    TYPE
+                                </th>
 
-                                <RefreshCw
-                                    size={16}
-                                />
+                                <th>
+                                    AMOUNT
+                                </th>
 
-                                Retry
+                                <th>
+                                    STATUS
+                                </th>
 
-                            </button>
+                                <th>
+                                    DATE
+                                </th>
 
-                        </div>
+                                <th>
+                                    ACTION
+                                </th>
 
-                    )}
+                            </tr>
 
-
-                    {/* =================================================
-                        LOADING
-                    ================================================= */}
-
-                    {loading ? (
-
-                        <div className="customer-transaction-loading">
-
-                            <div className="customer-transaction-spinner"></div>
-
-                            <span>
-                                Loading your
-                                transactions...
-                            </span>
-
-                        </div>
-
-                    ) : filteredTransactions.length === 0 ? (
+                            </thead>
 
 
-                        /* =================================================
-                            EMPTY
-                        ================================================= */
+                            <tbody>
 
-                        <div className="customer-transaction-empty">
-
-                            <ArrowLeftRight
-                                size={45}
-                            />
-
-                            <h3>
-                                No transactions found
-                            </h3>
-
-                            <p>
-                                Your banking transactions
-                                will appear here once
-                                they are recorded.
-                            </p>
-
-                            <button
-                                type="button"
-                                onClick={
-                                    loadTransactions
-                                }
-                            >
-
-                                <RefreshCw
-                                    size={16}
-                                />
-
-                                Refresh
-
-                            </button>
-
-                        </div>
-
-
-                    ) : (
-
-
-                        /* =================================================
-                            TABLE
-                        ================================================= */
-
-                        <div className="customer-transactions-table-wrapper">
-
-                            <table className="customer-transactions-table">
-
-                                <thead>
+                            {loading ? (
 
                                 <tr>
 
-                                    <th>
-                                        TRANSACTION ID
-                                    </th>
-
-                                    <th>
-                                        ACCOUNT ID
-                                    </th>
-
-                                    <th>
-                                        TYPE
-                                    </th>
-
-                                    <th>
-                                        AMOUNT
-                                    </th>
-
-                                    <th>
-                                        STATUS
-                                    </th>
-
-                                    <th>
-                                        ACTIONS
-                                    </th>
+                                    <td
+                                        colSpan="7"
+                                        className="empty-row"
+                                    >
+                                        Loading transactions...
+                                    </td>
 
                                 </tr>
 
-                                </thead>
+                            ) : filteredTransactions.length === 0 ? (
 
+                                <tr>
 
-                                <tbody>
+                                    <td
+                                        colSpan="7"
+                                        className="empty-row"
+                                    >
 
-                                {filteredTransactions.map(
-                                    (
-                                        transaction,
-                                        index
-                                    ) => {
+                                        <div className="empty-icon">
+                                            ⇄
+                                        </div>
 
-                                        const status =
-                                            getStatus(
-                                                transaction
-                                            );
+                                        <div>
+                                            No transactions found
+                                        </div>
 
+                                    </td>
+
+                                </tr>
+
+                            ) : (
+
+                                filteredTransactions.map(
+                                    (transaction, index) => {
+
+                                        const id =
+                                            transaction.id ||
+                                            transaction.transactionReference ||
+                                            index;
 
                                         const type =
                                             getTransactionType(
                                                 transaction
                                             );
 
+                                        const status =
+                                            getStatus(
+                                                transaction
+                                            );
 
                                         const amount =
                                             getAmount(
                                                 transaction
                                             );
 
-
-                                        const transactionId =
-                                            getTransactionId(
-                                                transaction,
-                                                index
-                                            );
-
-
-                                        const accountId =
-                                            getAccountId(
-                                                transaction
-                                            );
-
-
                                         return (
 
                                             <tr
-                                                key={
-                                                    transaction.id ||
-                                                    transaction.transactionId ||
-                                                    `transaction-${index}`
-                                                }
+                                                key={id}
                                             >
-
 
                                                 {/* TRANSACTION ID */}
 
                                                 <td>
 
-                                                    <strong className="customer-transaction-id">
-
+                                                    <strong>
                                                         {
-                                                            transactionId
+                                                            transaction.transactionReference ||
+                                                            transaction.transactionId ||
+                                                            `TXN-${transaction.id || index + 1}`
                                                         }
-
                                                     </strong>
 
                                                 </td>
@@ -909,11 +866,10 @@ function CustomerTransactions() {
 
                                                 <td>
 
-                                                    <strong>
-                                                        {
-                                                            accountId
-                                                        }
-                                                    </strong>
+                                                    {
+                                                        transaction.accountId ||
+                                                        "-"
+                                                    }
 
                                                 </td>
 
@@ -922,7 +878,9 @@ function CustomerTransactions() {
 
                                                 <td>
 
-                                                        <span className="customer-transaction-type">
+                                                        <span
+                                                            className={`transaction-type ${type.toLowerCase()}`}
+                                                        >
 
                                                             {type}
 
@@ -935,16 +893,11 @@ function CustomerTransactions() {
 
                                                 <td>
 
-                                                    <strong className="customer-transaction-amount">
-
+                                                    <strong>
                                                         ₹
-                                                        {amount.toLocaleString(
-                                                            "en-IN",
-                                                            {
-                                                                minimumFractionDigits: 2,
-                                                            }
+                                                        {formatAmount(
+                                                            amount
                                                         )}
-
                                                     </strong>
 
                                                 </td>
@@ -955,16 +908,25 @@ function CustomerTransactions() {
                                                 <td>
 
                                                         <span
-                                                            className={`customer-transaction-status ${status.toLowerCase()}`}
+                                                            className={`status-badge ${status.toLowerCase()}`}
                                                         >
 
-                                                            <span></span>
-
-                                                            {
-                                                                status
-                                                            }
+                                                            {status}
 
                                                         </span>
+
+                                                </td>
+
+
+                                                {/* DATE */}
+
+                                                <td>
+
+                                                    {
+                                                        formatDate(
+                                                            transaction.createdAt
+                                                        )
+                                                    }
 
                                                 </td>
 
@@ -975,18 +937,18 @@ function CustomerTransactions() {
 
                                                     <button
                                                         type="button"
-                                                        className="customer-transaction-view-button"
-                                                        title="View Transaction"
+                                                        className="view-btn"
                                                         onClick={() =>
-                                                            viewTransaction(
-                                                                transaction
+                                                            alert(
+                                                                `Transaction: ${
+                                                                    transaction.transactionReference ||
+                                                                    transaction.id
+                                                                }`
                                                             )
                                                         }
                                                     >
 
-                                                        <Eye
-                                                            size={16}
-                                                        />
+                                                        View
 
                                                     </button>
 
@@ -997,15 +959,15 @@ function CustomerTransactions() {
                                         );
 
                                     }
-                                )}
+                                )
 
-                                </tbody>
+                            )}
 
-                            </table>
+                            </tbody>
 
-                        </div>
+                        </table>
 
-                    )}
+                    </div>
 
                 </div>
 
@@ -1014,22 +976,29 @@ function CustomerTransactions() {
                     NEW TRANSACTION MODAL
                 ================================================= */}
 
-                {showNewTransaction && (
+                {showModal && (
 
-                    <div className="customer-transaction-modal-overlay">
+                    <div
+                        className="modal-overlay"
+                        onClick={closeModal}
+                    >
 
-                        <div className="customer-transaction-modal">
-
+                        <div
+                            className="transaction-modal"
+                            onClick={(e) =>
+                                e.stopPropagation()
+                            }
+                        >
 
                             {/* MODAL HEADER */}
 
-                            <div className="customer-transaction-modal-header">
+                            <div className="modal-header">
 
                                 <div>
 
-                                    <span>
+                                    <div className="modal-label">
                                         NEW TRANSACTION
-                                    </span>
+                                    </div>
 
                                     <h2>
                                         Create Transaction
@@ -1037,105 +1006,210 @@ function CustomerTransactions() {
 
                                 </div>
 
-
                                 <button
                                     type="button"
-                                    onClick={() =>
-                                        setShowNewTransaction(
-                                            false
-                                        )
+                                    className="close-modal-btn"
+                                    onClick={closeModal}
+                                    disabled={
+                                        creatingTransaction
                                     }
                                 >
 
-                                    <X
-                                        size={20}
+                                    ×
+
+                                </button>
+
+                            </div>
+
+
+                            {/* FORM */}
+
+                            <form
+                                className="transaction-form"
+                                onSubmit={handleSubmit}
+                            >
+
+                                {/* CUSTOMER ID */}
+
+                                <div className="form-group">
+
+                                    <label>
+                                        Customer ID
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        name="customerId"
+                                        value={
+                                            formData.customerId
+                                        }
+                                        readOnly
                                     />
 
-                                </button>
-
-                            </div>
+                                </div>
 
 
-                            {/* MODAL CONTENT */}
+                                {/* ACCOUNT ID */}
 
-                            <div className="customer-transaction-details">
+                                <div className="form-group">
 
+                                    <label>
+                                        Account ID
+                                    </label>
 
-                                <div>
-
-                                    <span>
-                                        Customer ID
-                                    </span>
-
-                                    <strong>
-                                        {
-                                            getCustomerId() ||
-                                            "-"
+                                    <input
+                                        type="number"
+                                        name="accountId"
+                                        placeholder="Enter account ID"
+                                        value={
+                                            formData.accountId
                                         }
-                                    </strong>
+                                        onChange={
+                                            handleChange
+                                        }
+                                        required
+                                    />
 
                                 </div>
 
 
-                                <div>
+                                {/* TRANSACTION TYPE */}
 
-                                    <span>
+                                <div className="form-group">
+
+                                    <label>
                                         Transaction Type
-                                    </span>
+                                    </label>
 
-                                    <strong>
-                                        Bank Transfer
-                                    </strong>
+                                    <select
+                                        name="transactionType"
+                                        value={
+                                            formData.transactionType
+                                        }
+                                        onChange={
+                                            handleChange
+                                        }
+                                        required
+                                    >
+
+                                        <option value="DEPOSIT">
+                                            Deposit
+                                        </option>
+
+                                        <option value="WITHDRAWAL">
+                                            Withdrawal
+                                        </option>
+
+                                        <option value="BANK_TRANSFER">
+                                            Bank Transfer
+                                        </option>
+
+                                    </select>
+
+                                </div>
+
+
+                                {/* AMOUNT */}
+
+                                <div className="form-group">
+
+                                    <label>
+                                        Amount
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        name="amount"
+                                        placeholder="Enter amount"
+                                        min="0.01"
+                                        step="0.01"
+                                        value={
+                                            formData.amount
+                                        }
+                                        onChange={
+                                            handleChange
+                                        }
+                                        required
+                                    />
 
                                 </div>
 
 
-                                <div>
+                                {/* DESCRIPTION */}
 
-                                    <span>
-                                        Status
-                                    </span>
+                                <div className="form-group full-width">
 
-                                    <strong>
-                                        PENDING
-                                    </strong>
+                                    <label>
+                                        Description
+                                    </label>
 
-                                </div>
-
-
-                                <div>
-
-                                    <span>
-                                        Information
-                                    </span>
-
-                                    <strong>
-                                        Transaction creation form
-                                        can be connected to the
-                                        Transaction Service API.
-                                    </strong>
+                                    <input
+                                        type="text"
+                                        name="description"
+                                        placeholder="Transaction description"
+                                        value={
+                                            formData.description
+                                        }
+                                        onChange={
+                                            handleChange
+                                        }
+                                    />
 
                                 </div>
 
-                            </div>
+
+                                {/* ERROR */}
+
+                                {formError && (
+
+                                    <div className="form-error">
+
+                                        <strong>
+                                            Unable to create transaction
+                                        </strong>
+
+                                        <span>
+                                            {formError}
+                                        </span>
+
+                                    </div>
+
+                                )}
 
 
-                            {/* MODAL FOOTER */}
+                                {/* FOOTER */}
 
-                            <div className="customer-transaction-modal-footer">
+                                <div className="modal-footer">
 
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowNewTransaction(
-                                            false
-                                        )
-                                    }
-                                >
-                                    Close
-                                </button>
+                                    <button
+                                        type="button"
+                                        className="cancel-btn"
+                                        onClick={closeModal}
+                                        disabled={
+                                            creatingTransaction
+                                        }
+                                    >
+                                        Cancel
+                                    </button>
 
-                            </div>
+
+                                    <button
+                                        type="submit"
+                                        className="create-btn"
+                                        disabled={
+                                            creatingTransaction
+                                        }
+                                    >
+
+                                        {creatingTransaction
+                                            ? "Creating..."
+                                            : "Create Transaction"}
+
+                                    </button>
+
+                                </div>
+
+                            </form>
 
                         </div>
 
@@ -1143,209 +1217,12 @@ function CustomerTransactions() {
 
                 )}
 
-
-                {/* =================================================
-                    TRANSACTION DETAILS MODAL
-                ================================================= */}
-
-                {showDetails &&
-                    selectedTransaction && (
-
-                        <div className="customer-transaction-modal-overlay">
-
-                            <div className="customer-transaction-modal">
-
-
-                                {/* MODAL HEADER */}
-
-                                <div className="customer-transaction-modal-header">
-
-                                    <div>
-
-                                        <span>
-                                            TRANSACTION DETAILS
-                                        </span>
-
-                                        <h2>
-
-                                            {
-                                                selectedTransaction.transactionId ||
-                                                selectedTransaction.id ||
-                                                "Transaction"
-                                            }
-
-                                        </h2>
-
-                                    </div>
-
-
-                                    <button
-                                        type="button"
-                                        onClick={
-                                            closeDetails
-                                        }
-                                    >
-
-                                        <X
-                                            size={20}
-                                        />
-
-                                    </button>
-
-                                </div>
-
-
-                                {/* DETAILS */}
-
-                                <div className="customer-transaction-details">
-
-
-                                    <div>
-
-                                        <span>
-                                            Transaction ID
-                                        </span>
-
-                                        <strong>
-
-                                            {
-                                                selectedTransaction.transactionId ||
-                                                selectedTransaction.id ||
-                                                "-"
-                                            }
-
-                                        </strong>
-
-                                    </div>
-
-
-                                    <div>
-
-                                        <span>
-                                            Customer ID
-                                        </span>
-
-                                        <strong>
-
-                                            {
-                                                selectedTransaction.customerId ||
-                                                "-"
-                                            }
-
-                                        </strong>
-
-                                    </div>
-
-
-                                    <div>
-
-                                        <span>
-                                            Account ID
-                                        </span>
-
-                                        <strong>
-
-                                            {
-                                                getAccountId(
-                                                    selectedTransaction
-                                                )
-                                            }
-
-                                        </strong>
-
-                                    </div>
-
-
-                                    <div>
-
-                                        <span>
-                                            Transaction Type
-                                        </span>
-
-                                        <strong>
-
-                                            {
-                                                getTransactionType(
-                                                    selectedTransaction
-                                                )
-                                            }
-
-                                        </strong>
-
-                                    </div>
-
-
-                                    <div>
-
-                                        <span>
-                                            Amount
-                                        </span>
-
-                                        <strong>
-
-                                            ₹
-                                            {getAmount(
-                                                selectedTransaction
-                                            ).toLocaleString(
-                                                "en-IN",
-                                                {
-                                                    minimumFractionDigits: 2,
-                                                }
-                                            )}
-
-                                        </strong>
-
-                                    </div>
-
-
-                                    <div>
-
-                                        <span>
-                                            Status
-                                        </span>
-
-                                        <strong>
-
-                                            {
-                                                getStatus(
-                                                    selectedTransaction
-                                                )
-                                            }
-
-                                        </strong>
-
-                                    </div>
-
-
-                                </div>
-
-
-                                {/* FOOTER */}
-
-                                <div className="customer-transaction-modal-footer">
-
-                                    <button
-                                        type="button"
-                                        onClick={
-                                            closeDetails
-                                        }
-                                    >
-                                        Close
-                                    </button>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    )}
-
             </div>
 
         </CustomerLayout>
 
     );
-}
+
+};
 
 export default CustomerTransactions;

@@ -596,6 +596,7 @@
     align-items: center;
     justify-content: center;
     padding: 25px;
+   overflow-y: auto;
 }
 
 .customer-details-modal,
@@ -605,6 +606,8 @@
     border-radius: 18px;
     box-shadow: 0 25px 70px rgba(15, 20, 35, 0.2);
     position: relative;
+    max-height: calc(100vh - 50px);
+   overflow-y: auto;
 }
 
 .customer-details-modal {

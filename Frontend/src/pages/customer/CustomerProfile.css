@@ -354,3 +354,271 @@
         margin-left: 0;
     }
 }
+/* =====================================================
+   PAYMENT SUCCESS POPUP
+===================================================== */
+
+.customer-payment-success-overlay {
+    position: fixed;
+    inset: 0;
+
+    background: rgba(16, 24, 40, 0.55);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    z-index: 2000;
+
+    padding: 20px;
+}
+
+.customer-payment-success-popup {
+    position: relative;
+
+    width: 100%;
+    max-width: 440px;
+
+    background: #ffffff;
+
+    border-radius: 18px;
+
+    padding: 32px;
+
+    text-align: center;
+
+    box-shadow:
+            0 25px 60px rgba(16, 24, 40, 0.25);
+
+    animation: customerPaymentSuccessPopupIn
+    0.25s ease-out;
+}
+
+@keyframes customerPaymentSuccessPopupIn {
+
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+}
+
+/* SUCCESS ICON */
+
+.customer-payment-success-icon {
+    width: 76px;
+    height: 76px;
+
+    margin: 0 auto 18px;
+
+    border-radius: 50%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #ecfdf3;
+
+    color: #12b76a;
+}
+
+/* CLOSE */
+
+.customer-payment-success-close {
+    position: absolute;
+
+    top: 16px;
+    right: 16px;
+
+    width: 34px;
+    height: 34px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: #f2f4f7;
+
+    color: #475467;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    cursor: pointer;
+}
+
+.customer-payment-success-close:hover {
+    background: #eaecf0;
+}
+
+/* TITLE */
+
+.customer-payment-success-popup h2 {
+    margin: 0 0 10px;
+
+    color: #101828;
+
+    font-size: 25px;
+
+    font-weight: 800;
+}
+
+/* MAIN MESSAGE */
+
+.customer-payment-success-main {
+    margin: 0 auto 22px;
+
+    max-width: 350px;
+
+    color: #475467;
+
+    font-size: 15px;
+
+    line-height: 1.6;
+}
+
+/* PAYMENT INFORMATION */
+
+.customer-payment-success-info {
+    background: #f9fafb;
+
+    border: 1px solid #eaecf0;
+
+    border-radius: 12px;
+
+    padding: 15px;
+
+    text-align: left;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 12px;
+
+    margin-bottom: 16px;
+}
+
+.customer-payment-success-info div {
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 15px;
+}
+
+.customer-payment-success-info span {
+    color: #667085;
+
+    font-size: 12px;
+}
+
+.customer-payment-success-info strong {
+    color: #101828;
+
+    font-size: 13px;
+
+    text-align: right;
+}
+
+/* SUCCESS MESSAGE */
+
+.customer-payment-success-message {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 7px;
+
+    color: #027a48;
+
+    background: #ecfdf3;
+
+    border: 1px solid #abefc6;
+
+    border-radius: 9px;
+
+    padding: 10px 12px;
+
+    margin-bottom: 20px;
+
+    font-size: 12px;
+
+    font-weight: 600;
+}
+
+/* DONE BUTTON */
+
+.customer-payment-success-button {
+    width: 100%;
+
+    border: none;
+
+    border-radius: 9px;
+
+    padding: 12px 18px;
+
+    background: #12b76a;
+
+    color: white;
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+            background 0.2s ease,
+            transform 0.2s ease;
+}
+
+.customer-payment-success-button:hover {
+    background: #039855;
+
+    transform: translateY(-1px);
+}
+
+/* =====================================================
+   DISABLED BUTTONS
+===================================================== */
+
+.customer-new-payment-button:disabled,
+.customer-payments-refresh:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+
+    transform: none;
+
+    box-shadow: none;
+}
+
+/* =====================================================
+   SUCCESS POPUP MOBILE
+===================================================== */
+
+@media (max-width: 500px) {
+
+    .customer-payment-success-popup {
+        padding: 26px 20px;
+    }
+
+    .customer-payment-success-popup h2 {
+        font-size: 22px;
+    }
+
+    .customer-payment-success-info div {
+        align-items: flex-start;
+    }
+
+}

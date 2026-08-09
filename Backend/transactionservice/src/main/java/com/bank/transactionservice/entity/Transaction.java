@@ -17,11 +17,12 @@ public class Transaction {
     private String transactionReference;
 
     @Column(nullable = false)
-    private Long accountId;
-
     private Long customerId;
 
     @Column(nullable = false)
+    private Long accountId;
+
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
     @Column(nullable = false)
@@ -32,19 +33,48 @@ public class Transaction {
 
     private String description;
 
-    @Column(nullable = false)
+    /*
+     * This column already exists in your database.
+     * It was causing:
+     *
+     * Field 'transaction_date' doesn't have a default value
+     */
+    @Column(name = "transaction_date", nullable = false)
     private LocalDateTime transactionDate;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
 
     public Transaction() {
     }
 
     @PrePersist
     public void onCreate() {
-        transactionDate = LocalDateTime.now();
+
+        LocalDateTime now = LocalDateTime.now();
+
+        if (transactionDate == null) {
+            transactionDate = now;
+        }
+
+        if (createdAt == null) {
+            createdAt = now;
+        }
+
+        if (updatedAt == null) {
+            updatedAt = now;
+        }
 
         if (status == null) {
-            status = "SUCCESS";
+            status = "PENDING";
         }
+    }
+
+    @PreUpdate
+    public void onUpdate() {
+        updatedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -55,12 +85,12 @@ public class Transaction {
         return transactionReference;
     }
 
-    public Long getAccountId() {
-        return accountId;
-    }
-
     public Long getCustomerId() {
         return customerId;
+    }
+
+    public Long getAccountId() {
+        return accountId;
     }
 
     public BigDecimal getAmount() {
@@ -83,20 +113,29 @@ public class Transaction {
         return transactionDate;
     }
 
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
     public void setId(Long id) {
         this.id = id;
     }
 
-    public void setTransactionReference(String transactionReference) {
+    public void setTransactionReference(
+            String transactionReference) {
         this.transactionReference = transactionReference;
-    }
-
-    public void setAccountId(Long accountId) {
-        this.accountId = accountId;
     }
 
     public void setCustomerId(Long customerId) {
         this.customerId = customerId;
+    }
+
+    public void setAccountId(Long accountId) {
+        this.accountId = accountId;
     }
 
     public void setAmount(BigDecimal amount) {
@@ -115,7 +154,16 @@ public class Transaction {
         this.description = description;
     }
 
-    public void setTransactionDate(LocalDateTime transactionDate) {
+    public void setTransactionDate(
+            LocalDateTime transactionDate) {
         this.transactionDate = transactionDate;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }
