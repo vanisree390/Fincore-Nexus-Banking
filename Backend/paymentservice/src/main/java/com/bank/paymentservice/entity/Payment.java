@@ -19,7 +19,12 @@ public class Payment {
     @Column(nullable = false)
     private Long customerId;
 
+    // Sender account
+    @Column(nullable = false)
     private Long accountId;
+
+    // Recipient account
+    private Long recipientAccountId;
 
     private Long loanId;
 
@@ -46,6 +51,7 @@ public class Payment {
 
     @PrePersist
     public void onCreate() {
+
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
 
@@ -56,6 +62,7 @@ public class Payment {
 
     @PreUpdate
     public void onUpdate() {
+
         updatedAt = LocalDateTime.now();
     }
 
@@ -73,6 +80,10 @@ public class Payment {
 
     public Long getAccountId() {
         return accountId;
+    }
+
+    public Long getRecipientAccountId() {
+        return recipientAccountId;
     }
 
     public Long getLoanId() {
@@ -121,6 +132,10 @@ public class Payment {
 
     public void setAccountId(Long accountId) {
         this.accountId = accountId;
+    }
+
+    public void setRecipientAccountId(Long recipientAccountId) {
+        this.recipientAccountId = recipientAccountId;
     }
 
     public void setLoanId(Long loanId) {

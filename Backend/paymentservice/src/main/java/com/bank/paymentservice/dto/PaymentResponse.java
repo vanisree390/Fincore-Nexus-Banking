@@ -6,16 +6,31 @@ import java.time.LocalDateTime;
 public class PaymentResponse {
 
     private Long id;
+
     private String paymentReference;
+
     private Long customerId;
+
+    // Sender account
     private Long accountId;
+
+    // Recipient account
+    private Long recipientAccountId;
+
     private Long loanId;
+
     private BigDecimal amount;
+
     private String paymentType;
+
     private String paymentMethod;
+
     private String status;
+
     private String description;
+
     private LocalDateTime createdAt;
+
     private LocalDateTime updatedAt;
 
     public PaymentResponse() {
@@ -35,6 +50,10 @@ public class PaymentResponse {
 
     public Long getAccountId() {
         return accountId;
+    }
+
+    public Long getRecipientAccountId() {
+        return recipientAccountId;
     }
 
     public Long getLoanId() {
@@ -83,6 +102,10 @@ public class PaymentResponse {
 
     public void setAccountId(Long accountId) {
         this.accountId = accountId;
+    }
+
+    public void setRecipientAccountId(Long recipientAccountId) {
+        this.recipientAccountId = recipientAccountId;
     }
 
     public void setLoanId(Long loanId) {

@@ -36,8 +36,10 @@ public class PaymentController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(
-                        paymentService
-                                .createPayment(request));
+                        paymentService.createPayment(
+                                request
+                        )
+                );
     }
 
     // =====================================================
@@ -49,8 +51,8 @@ public class PaymentController {
     getAllPayments() {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getAllPayments());
+                paymentService.getAllPayments()
+        );
     }
 
     // =====================================================
@@ -63,8 +65,8 @@ public class PaymentController {
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getPayment(id));
+                paymentService.getPayment(id)
+        );
     }
 
     // =====================================================
@@ -77,8 +79,8 @@ public class PaymentController {
             @PathVariable String reference) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getByReference(reference));
+                paymentService.getByReference(reference)
+        );
     }
 
     // =====================================================
@@ -91,9 +93,10 @@ public class PaymentController {
             @PathVariable Long customerId) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getCustomerPayments(
-                                customerId));
+                paymentService.getCustomerPayments(
+                        customerId
+                )
+        );
     }
 
     // =====================================================
@@ -106,9 +109,10 @@ public class PaymentController {
             @PathVariable Long accountId) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getAccountPayments(
-                                accountId));
+                paymentService.getAccountPayments(
+                        accountId
+                )
+        );
     }
 
     // =====================================================
@@ -121,9 +125,10 @@ public class PaymentController {
             @PathVariable Long loanId) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getLoanPayments(
-                                loanId));
+                paymentService.getLoanPayments(
+                        loanId
+                )
+        );
     }
 
     // =====================================================
@@ -136,8 +141,10 @@ public class PaymentController {
             @PathVariable String status) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .getPaymentsByStatus(status));
+                paymentService.getPaymentsByStatus(
+                        status
+                )
+        );
     }
 
     // =====================================================
@@ -150,8 +157,8 @@ public class PaymentController {
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .processPayment(id));
+                paymentService.processPayment(id)
+        );
     }
 
     // =====================================================
@@ -164,8 +171,8 @@ public class PaymentController {
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .failPayment(id));
+                paymentService.failPayment(id)
+        );
     }
 
     // =====================================================
@@ -178,8 +185,8 @@ public class PaymentController {
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
-                paymentService
-                        .cancelPayment(id));
+                paymentService.cancelPayment(id)
+        );
     }
 
     // =====================================================
@@ -194,6 +201,7 @@ public class PaymentController {
         paymentService.deletePayment(id);
 
         return ResponseEntity.ok(
-                "Payment deleted successfully");
+                "Payment deleted successfully"
+        );
     }
 }

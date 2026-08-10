@@ -41,9 +41,16 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentResponse createPayment(
             PaymentRequest request) {
 
-        if (request.getAccountId() == null) {
+        if (request.getCustomerId() == null) {
+
             throw new RuntimeException(
-                    "Account ID is required");
+                    "Customer ID is required");
+        }
+
+        if (request.getAccountId() == null) {
+
+            throw new RuntimeException(
+                    "Source Account ID is required");
         }
 
         if (request.getAmount() == null ||
@@ -54,9 +61,53 @@ public class PaymentServiceImpl implements PaymentService {
                     "Payment amount must be greater than zero");
         }
 
-        // -------------------------------------------------
+        String paymentType =
+                request.getPaymentType()
+                        .toUpperCase();
+
+        // =================================================
+        // ONLINE PAYMENT
+        // =================================================
+
+        if ("ONLINE_PAYMENT".equals(paymentType)) {
+
+            if (request.getRecipientAccountId() == null) {
+
+                throw new RuntimeException(
+                        "Recipient Account ID is required for online payment");
+            }
+
+            if (request.getAccountId()
+                    .equals(request.getRecipientAccountId())) {
+
+                throw new RuntimeException(
+                        "Source and recipient accounts cannot be the same");
+            }
+        }
+
+        // =================================================
+        // SHOPKEEPER PAYMENT
+        // =================================================
+
+        if ("SHOPKEEPER_PAYMENT".equals(paymentType)) {
+
+            if (request.getRecipientAccountId() == null) {
+
+                throw new RuntimeException(
+                        "Shopkeeper Account ID is required");
+            }
+
+            if (request.getAccountId()
+                    .equals(request.getRecipientAccountId())) {
+
+                throw new RuntimeException(
+                        "Source and shopkeeper accounts cannot be the same");
+            }
+        }
+
+        // =================================================
         // CREATE PAYMENT
-        // -------------------------------------------------
+        // =================================================
 
         Payment payment = new Payment();
 
@@ -69,6 +120,9 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setAccountId(
                 request.getAccountId());
 
+        payment.setRecipientAccountId(
+                request.getRecipientAccountId());
+
         payment.setLoanId(
                 request.getLoanId());
 
@@ -76,8 +130,7 @@ public class PaymentServiceImpl implements PaymentService {
                 request.getAmount());
 
         payment.setPaymentType(
-                request.getPaymentType()
-                        .toUpperCase());
+                paymentType);
 
         payment.setPaymentMethod(
                 request.getPaymentMethod()
@@ -86,20 +139,188 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setDescription(
                 request.getDescription());
 
-        // -------------------------------------------------
-        // IMPORTANT:
-        // PAYMENT STARTS AS PENDING
-        //
-        // DO NOT DEDUCT MONEY HERE.
-        // Money will be deducted only inside
-        // processPayment().
-        // -------------------------------------------------
+        // =================================================
+        // PAYMENT STARTS PENDING
+        // =================================================
 
         payment.setStatus("PENDING");
 
         payment = paymentRepository.save(payment);
 
-        return mapToResponse(payment);
+        // =================================================
+        // IMMEDIATELY PROCESS PAYMENT
+        // =================================================
+
+        return processPayment(
+                payment.getId());
+    }
+
+    // =====================================================
+    // PROCESS PAYMENT
+    // =====================================================
+
+    @Override
+    @Transactional
+    public PaymentResponse processPayment(Long id) {
+
+        Payment payment = findPayment(id);
+
+        if (!"PENDING".equalsIgnoreCase(
+                payment.getStatus())) {
+
+            throw new RuntimeException(
+                    "Only pending payments can be processed");
+        }
+
+        Long sourceAccountId =
+                payment.getAccountId();
+
+        Long recipientAccountId =
+                payment.getRecipientAccountId();
+
+        if (sourceAccountId == null) {
+
+            payment.setStatus("FAILED");
+
+            paymentRepository.save(payment);
+
+            throw new RuntimeException(
+                    "Source account ID is required");
+        }
+
+        if (recipientAccountId == null) {
+
+            payment.setStatus("FAILED");
+
+            paymentRepository.save(payment);
+
+            throw new RuntimeException(
+                    "Recipient account ID is required");
+        }
+
+        if (sourceAccountId.equals(
+                recipientAccountId)) {
+
+            payment.setStatus("FAILED");
+
+            paymentRepository.save(payment);
+
+            throw new RuntimeException(
+                    "Source and recipient accounts cannot be the same");
+        }
+
+        try {
+
+            // =================================================
+            // STEP 1: WITHDRAW FROM SOURCE ACCOUNT
+            // =================================================
+
+            String withdrawUrl =
+                    accountServiceUrl
+                            + "/api/accounts/"
+                            + sourceAccountId
+                            + "/withdraw?amount="
+                            + payment.getAmount();
+
+            restTemplate.put(
+                    withdrawUrl,
+                    null);
+
+            // =================================================
+            // STEP 2: DEPOSIT INTO RECIPIENT ACCOUNT
+            // =================================================
+
+            try {
+
+                String depositUrl =
+                        accountServiceUrl
+                                + "/api/accounts/"
+                                + recipientAccountId
+                                + "/deposit?amount="
+                                + payment.getAmount();
+
+                restTemplate.put(
+                        depositUrl,
+                        null);
+
+            } catch (Exception recipientError) {
+
+                // =================================================
+                // RECIPIENT DEPOSIT FAILED
+                // TRY TO REFUND SOURCE ACCOUNT
+                // =================================================
+
+                try {
+
+                    String refundUrl =
+                            accountServiceUrl
+                                    + "/api/accounts/"
+                                    + sourceAccountId
+                                    + "/deposit?amount="
+                                    + payment.getAmount();
+
+                    restTemplate.put(
+                            refundUrl,
+                            null);
+
+                } catch (Exception refundError) {
+
+                    System.err.println(
+                            "CRITICAL: Payment refund failed. "
+                                    + "Source account: "
+                                    + sourceAccountId
+                                    + ", Amount: "
+                                    + payment.getAmount());
+                }
+
+                payment.setStatus("FAILED");
+
+                paymentRepository.save(payment);
+
+                throw new RuntimeException(
+                        "Payment failed. Recipient account could not be credited.");
+            }
+
+        } catch (Exception e) {
+
+            // =================================================
+            // PAYMENT FAILED
+            // =================================================
+
+            if ("FAILED".equalsIgnoreCase(
+                    payment.getStatus())) {
+
+                throw new RuntimeException(
+                        e.getMessage());
+            }
+
+            payment.setStatus("FAILED");
+
+            paymentRepository.save(payment);
+
+            String message =
+                    e.getMessage();
+
+            if (message == null ||
+                    message.trim().isEmpty()) {
+
+                message =
+                        "Insufficient balance or unable to process payment.";
+            }
+
+            throw new RuntimeException(
+                    "Payment failed: "
+                            + message);
+        }
+
+        // =================================================
+        // BOTH SIDES SUCCESSFUL
+        // =================================================
+
+        payment.setStatus("SUCCESS");
+
+        return mapToResponse(
+                paymentRepository.save(payment));
     }
 
     // =====================================================
@@ -133,7 +354,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     // =====================================================
-    // GET ALL
+    // GET ALL PAYMENTS
     // =====================================================
 
     @Override
@@ -154,11 +375,112 @@ public class PaymentServiceImpl implements PaymentService {
     public List<PaymentResponse> getCustomerPayments(
             Long customerId) {
 
-        return paymentRepository
-                .findByCustomerId(customerId)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        /*
+         * First get all accounts belonging to this customer.
+         *
+         * Example:
+         *
+         * Customer 11
+         *      ↓
+         * Account 6
+         */
+
+        String accountUrl =
+                accountServiceUrl
+                        + "/api/accounts/customer/"
+                        + customerId;
+
+        try {
+
+            AccountInfo[] accounts =
+                    restTemplate.getForObject(
+                            accountUrl,
+                            AccountInfo[].class
+                    );
+
+            if (accounts == null ||
+                    accounts.length == 0) {
+
+                return paymentRepository
+                        .findByCustomerId(customerId)
+                        .stream()
+                        .map(this::mapToResponse)
+                        .toList();
+            }
+
+            List<Long> accountIds =
+                    java.util.Arrays.stream(accounts)
+                            .map(AccountInfo::getId)
+                            .filter(java.util.Objects::nonNull)
+                            .toList();
+
+            /*
+             * Get payments where:
+             *
+             * 1. Customer is sender
+             *
+             * OR
+             *
+             * 2. One of customer's accounts is recipient
+             */
+
+            List<Payment> payments =
+                    paymentRepository
+                            .findByAccountIdInOrRecipientAccountIdIn(
+                                    accountIds,
+                                    accountIds
+                            );
+
+            /*
+             * Also include payments directly associated
+             * with this customer.
+             */
+            List<Payment> customerPayments =
+                    paymentRepository
+                            .findByCustomerId(customerId);
+
+            java.util.Map<Long, Payment> uniquePayments =
+                    new java.util.LinkedHashMap<>();
+
+            for (Payment payment : customerPayments) {
+
+                uniquePayments.put(
+                        payment.getId(),
+                        payment
+                );
+            }
+
+            for (Payment payment : payments) {
+
+                uniquePayments.put(
+                        payment.getId(),
+                        payment
+                );
+            }
+
+            return uniquePayments
+                    .values()
+                    .stream()
+                    .map(this::mapToResponse)
+                    .toList();
+
+        } catch (Exception e) {
+
+            System.err.println(
+                    "Unable to load customer accounts: "
+                            + e.getMessage()
+            );
+
+            /*
+             * Fallback:
+             * At least return sender payments.
+             */
+            return paymentRepository
+                    .findByCustomerId(customerId)
+                    .stream()
+                    .map(this::mapToResponse)
+                    .toList();
+        }
     }
 
     // =====================================================
@@ -170,12 +492,14 @@ public class PaymentServiceImpl implements PaymentService {
             Long accountId) {
 
         return paymentRepository
-                .findByAccountId(accountId)
+                .findByAccountIdOrRecipientAccountId(
+                        accountId,
+                        accountId
+                )
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
-
     // =====================================================
     // LOAN PAYMENTS
     // =====================================================
@@ -207,87 +531,6 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     // =====================================================
-    // PROCESS PAYMENT
-    // =====================================================
-
-    @Override
-    @Transactional
-    public PaymentResponse processPayment(Long id) {
-
-        Payment payment = findPayment(id);
-
-        // -------------------------------------------------
-        // PAYMENT MUST BE PENDING
-        // -------------------------------------------------
-
-        if (!"PENDING".equalsIgnoreCase(
-                payment.getStatus())) {
-
-            throw new RuntimeException(
-                    "Only pending payments can be processed");
-        }
-
-        if (payment.getAccountId() == null) {
-
-            payment.setStatus("FAILED");
-            paymentRepository.save(payment);
-
-            throw new RuntimeException(
-                    "Payment does not have an account ID");
-        }
-
-        // -------------------------------------------------
-        // DEDUCT MONEY FROM ACCOUNT
-        // -------------------------------------------------
-
-        try {
-
-            String withdrawUrl =
-                    accountServiceUrl
-                            + "/api/accounts/"
-                            + payment.getAccountId()
-                            + "/withdraw?amount="
-                            + payment.getAmount();
-
-            restTemplate.put(
-                    withdrawUrl,
-                    null);
-
-        } catch (Exception e) {
-
-            // -------------------------------------------------
-            // WITHDRAW FAILED
-            // -------------------------------------------------
-
-            payment.setStatus("FAILED");
-
-            paymentRepository.save(payment);
-
-            String message = e.getMessage();
-
-            if (message == null ||
-                    message.trim().isEmpty()) {
-
-                message =
-                        "Insufficient balance or unable to withdraw amount.";
-            }
-
-            throw new RuntimeException(
-                    "Payment failed: "
-                            + message);
-        }
-
-        // -------------------------------------------------
-        // WITHDRAW SUCCESSFUL
-        // -------------------------------------------------
-
-        payment.setStatus("SUCCESS");
-
-        return mapToResponse(
-                paymentRepository.save(payment));
-    }
-
-    // =====================================================
     // FAIL PAYMENT
     // =====================================================
 
@@ -295,7 +538,8 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentResponse failPayment(Long id) {
 
-        Payment payment = findPayment(id);
+        Payment payment =
+                findPayment(id);
 
         if (!"PENDING".equalsIgnoreCase(
                 payment.getStatus())) {
@@ -318,7 +562,8 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentResponse cancelPayment(Long id) {
 
-        Payment payment = findPayment(id);
+        Payment payment =
+                findPayment(id);
 
         if (!"PENDING".equalsIgnoreCase(
                 payment.getStatus())) {
@@ -334,13 +579,14 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     // =====================================================
-    // DELETE
+    // DELETE PAYMENT
     // =====================================================
 
     @Override
     public void deletePayment(Long id) {
 
-        Payment payment = findPayment(id);
+        Payment payment =
+                findPayment(id);
 
         paymentRepository.delete(payment);
     }
@@ -360,21 +606,21 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     // =====================================================
-    // GENERATE REFERENCE
+    // GENERATE PAYMENT REFERENCE
     // =====================================================
 
     private String generatePaymentReference() {
 
-        return "PAY-" +
-                UUID.randomUUID()
-                        .toString()
-                        .replace("-", "")
-                        .substring(0, 12)
-                        .toUpperCase();
+        return "PAY-"
+                + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 12)
+                .toUpperCase();
     }
 
     // =====================================================
-    // MAP RESPONSE
+    // MAP PAYMENT TO RESPONSE
     // =====================================================
 
     private PaymentResponse mapToResponse(
@@ -394,6 +640,9 @@ public class PaymentServiceImpl implements PaymentService {
 
         response.setAccountId(
                 payment.getAccountId());
+
+        response.setRecipientAccountId(
+                payment.getRecipientAccountId());
 
         response.setLoanId(
                 payment.getLoanId());
@@ -420,5 +669,20 @@ public class PaymentServiceImpl implements PaymentService {
                 payment.getUpdatedAt());
 
         return response;
+    }
+    private static class AccountInfo {
+
+        private Long id;
+
+        public AccountInfo() {
+        }
+
+        public Long getId() {
+            return id;
+        }
+
+        public void setId(Long id) {
+            this.id = id;
+        }
     }
 }

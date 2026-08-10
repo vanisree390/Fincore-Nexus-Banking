@@ -11,7 +11,10 @@ public class PaymentRequest {
     @NotNull
     private Long customerId;
 
+    @NotNull
     private Long accountId;
+
+    private Long recipientAccountId;
 
     private Long loanId;
 
@@ -36,6 +39,10 @@ public class PaymentRequest {
 
     public Long getAccountId() {
         return accountId;
+    }
+
+    public Long getRecipientAccountId() {
+        return recipientAccountId;
     }
 
     public Long getLoanId() {
@@ -64,6 +71,10 @@ public class PaymentRequest {
 
     public void setAccountId(Long accountId) {
         this.accountId = accountId;
+    }
+
+    public void setRecipientAccountId(Long recipientAccountId) {
+        this.recipientAccountId = recipientAccountId;
     }
 
     public void setLoanId(Long loanId) {

@@ -7,27 +7,49 @@ import java.util.List;
 
 public interface PaymentService {
 
-    PaymentResponse createPayment(PaymentRequest request);
+    PaymentResponse createPayment(
+            PaymentRequest request
+    );
 
-    PaymentResponse getPayment(Long id);
+    PaymentResponse getPayment(
+            Long id
+    );
 
-    PaymentResponse getByReference(String reference);
+    PaymentResponse getByReference(
+            String reference
+    );
 
     List<PaymentResponse> getAllPayments();
 
-    List<PaymentResponse> getCustomerPayments(Long customerId);
+    List<PaymentResponse> getCustomerPayments(
+            Long customerId
+    );
 
-    List<PaymentResponse> getAccountPayments(Long accountId);
+    List<PaymentResponse> getAccountPayments(
+            Long accountId
+    );
 
-    List<PaymentResponse> getLoanPayments(Long loanId);
+    List<PaymentResponse> getLoanPayments(
+            Long loanId
+    );
 
-    List<PaymentResponse> getPaymentsByStatus(String status);
+    List<PaymentResponse> getPaymentsByStatus(
+            String status
+    );
 
-    PaymentResponse processPayment(Long id);
+    PaymentResponse processPayment(
+            Long id
+    );
 
-    PaymentResponse failPayment(Long id);
+    PaymentResponse failPayment(
+            Long id
+    );
 
-    PaymentResponse cancelPayment(Long id);
+    PaymentResponse cancelPayment(
+            Long id
+    );
 
-    void deletePayment(Long id);
+    void deletePayment(
+            Long id
+    );
 }
